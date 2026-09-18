@@ -1,0 +1,62 @@
+# xbkmrks
+
+A local, fast browser for the x.com bookmarks that `ft sync` downloads to `~/.ft-bookmarks`.
+Everything — text, images, video, avatars — is served from disk. No network calls to x.com are
+needed to read your library, and nothing in `~/.ft-bookmarks` is ever written to.
+
+## Run it
+
+```sh
+bun install
+bun start          # builds the frontend, then serves http://localhost:8787
+```
+
+The first start builds `data/index.db` from the synced data (~0.4 s for 8k bookmarks). After each
+`ft sync`, the server notices the changed source files and rebuilds the index automatically.
+
+```sh
+bun run index      # rebuild the index by hand
+bun run dev        # Bun API on :8787 + Vite dev server on :5173 (HMR)
+PORT=9000 bun serve  # serve an existing build on another port
+FT_BOOKMARKS_DIR=/path/to/data bun start
+```
+
+## What you get
+
+- **Gallery and list views** over every bookmark, virtualized: the DOM holds ~20 cards no matter how
+  far you scroll, and card heights are computed from the stored media dimensions so nothing reflows
+  as images load.
+- **Full-text search** (SQLite FTS5, porter-stemmed) across post text, author name/handle, quoted
+  posts and link targets, with matches highlighted in the results.
+- **Faceted filters** — type, author, topic, domain, year, language — where every count reflects the
+  other active filters, so no combination leads to an empty screen by surprise.
+- **Reader** with the untruncated post, full-resolution media, local video playback with range
+  requests, the quoted post, outgoing links, engagement counts and one click to x.com.
+- **Keyboard first**: `/` or `⌘K` search, `j`/`k` and arrows to move, `Enter` to read, `←`/`→` to
+  step through results, `v` to switch views, `r` to reshuffle, `?` for the full list.
+- Light and dark themes, deep-linkable state (every filter, sort and open post lives in the URL).
+
+## How it is put together
+
+```
+server/indexer.ts   bookmarks.jsonl + media-manifest.json + bookmarks.db -> data/index.db
+server/query.ts     filters, FTS ranking, facet counts
+server/index.ts     JSON API, byte-range media streaming, static hosting
+src/lib/geometry.ts masonry/list layout + band-based virtualization
+src/components/     top bar, sidebar facets, card, row, reader, shortcuts
+```
+
+The derived index exists because the synced `bookmarks.db` has no media columns and stores
+`posted_at` in Twitter's unsortable date format, while `bookmarks.jsonl` has the media objects and
+dimensions but no indexes. The indexer merges both with the media manifest, resolves every remote
+URL to its downloaded file, and adds the indexes and FTS table the UI queries.
+
+### Source data notes
+
+- `sortIndex` in the JSONL is X's bookmark cursor, so file order is save order — that is what
+  "Recently saved" sorts by. There is no per-bookmark saved timestamp in the export; the reader
+  shows the first sync time instead.
+- ~1,000 avatars and ~70 videos failed to download during sync; the UI falls back to the remote URL,
+  then to initials, and labels videos that are not available locally.
+- `primary_category`/`primary_domain` are only present for the ~860 bookmarks that `ft` has
+  enriched, so Topics and Domains cover a subset of the library.

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>xbkmrks — local bookmark library</title>
+    <meta name="description" content="Browse your locally synced x.com bookmarks." />
+    <meta name="color-scheme" content="dark light" />
+    <script>
+      // Applied before first paint so the shell never flashes the wrong theme.
+      const stored = localStorage.getItem("xbkmrks:theme");
+      const dark = stored ? stored === "dark" : !window.matchMedia("(prefers-color-scheme: light)").matches;
+      document.documentElement.classList.toggle("dark", dark);
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

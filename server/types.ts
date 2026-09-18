@@ -1,0 +1,68 @@
+export type MediaKind = "photo" | "video" | "gif";
+
+export type Media = {
+  type: MediaKind;
+  /** Intrinsic pixel size of the still image; drives aspect-ratio reservation. */
+  w: number;
+  h: number;
+  /** Local still/poster file under /media, when the sync downloaded it. */
+  file: string | null;
+  /** Remote still/poster URL, used as fallback when the file is missing. */
+  url: string;
+  /** Local mp4 under /media, for video and gif entries. */
+  video: string | null;
+  videoUrl: string | null;
+  /** Longest edge of the local mp4, in bytes, for range-request hints. */
+  bytes: number;
+};
+
+export type QuotedTweet = {
+  id: string;
+  url: string;
+  text: string;
+  authorHandle: string | null;
+  authorName: string | null;
+  authorAvatar: string | null;
+  authorAvatarUrl: string | null;
+  postedAt: number | null;
+  media: Media[];
+};
+
+export type Bookmark = {
+  id: string;
+  url: string;
+  text: string;
+  authorHandle: string | null;
+  authorName: string | null;
+  authorAvatar: string | null;
+  authorAvatarUrl: string | null;
+  authorVerified: boolean;
+  authorBio: string | null;
+  authorFollowers: number | null;
+  postedAt: number | null;
+  /** First time `ft sync` saw this bookmark — the closest available proxy for when it was saved. */
+  syncedAt: number | null;
+  lang: string | null;
+  likes: number;
+  reposts: number;
+  replies: number;
+  quotes: number;
+  bookmarks: number;
+  kind: "photo" | "video" | "link" | "text";
+  isReply: boolean;
+  category: string | null;
+  domain: string | null;
+  media: Media[];
+  links: string[];
+  quoted: QuotedTweet | null;
+};
+
+export type Facets = {
+  total: number;
+  authors: { handle: string; name: string; avatar: string | null; avatarUrl: string | null; count: number }[];
+  kinds: Record<string, number>;
+  categories: { value: string; count: number }[];
+  domains: { value: string; count: number }[];
+  languages: { value: string; count: number }[];
+  months: { month: string; count: number }[];
+};

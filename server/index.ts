@@ -1,0 +1,136 @@
+import { existsSync } from "node:fs";
+import { extname, join } from "node:path";
+import { buildIndex, indexIsCurrent } from "./indexer.ts";
+import { DIST_DIR, INDEX_DB, SOURCE, SOURCE_DIR } from "./paths.ts";
+import { BookmarkStore, parseFilters } from "./query.ts";
+
+const DEV = process.argv.includes("--dev");
+const PORT = Number(process.env.PORT ?? 8787);
+const MEDIA_FILE = /^[A-Za-z0-9._-]+$/;
+const IMMUTABLE = "public, max-age=31536000, immutable";
+
+if (!existsSync(SOURCE.jsonl)) {
+  console.error(`No bookmarks found at ${SOURCE.jsonl}`);
+  console.error("Run `ft sync` first, or point FT_BOOKMARKS_DIR at your data directory.");
+  process.exit(1);
+}
+
+if (!indexIsCurrent()) {
+  console.log("Source data changed — rebuilding index…");
+  await buildIndex();
+}
+
+const store = new BookmarkStore(INDEX_DB);
+
+function json(data: unknown, cache = "no-store") {
+  return new Response(JSON.stringify(data), {
+    headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache },
+  });
+}
+
+/** Streams local media, honouring Range so scrubbing a 200 MB mp4 stays cheap. */
+async function serveMedia(name: string, request: Request): Promise<Response> {
+  if (!MEDIA_FILE.test(name)) return new Response("Bad media name", { status: 400 });
+  const file = Bun.file(join(SOURCE.media, name));
+  const size = file.size;
+  if (!size) return new Response("Not found", { status: 404 });
+
+  const type = file.type || "application/octet-stream";
+  const range = request.headers.get("range");
+  const match = range?.match(/^bytes=(\d*)-(\d*)$/);
+  if (match) {
+    const [, rawStart, rawEnd] = match;
+    const start = rawStart ? Number(rawStart) : Math.max(0, size - Number(rawEnd || 0));
+    const end = rawStart ? (rawEnd ? Math.min(Number(rawEnd), size - 1) : size - 1) : size - 1;
+    if (start > end || start >= size) {
+      return new Response(null, { status: 416, headers: { "content-range": `bytes */${size}` } });
+    }
+    return new Response(file.slice(start, end + 1), {
+      status: 206,
+      headers: {
+        "content-type": type,
+        "content-length": String(end - start + 1),
+        "content-range": `bytes ${start}-${end}/${size}`,
+        "accept-ranges": "bytes",
+        "cache-control": IMMUTABLE,
+      },
+    });
+  }
+
+  return new Response(file, {
+    headers: {
+      "content-type": type,
+      "content-length": String(size),
+      "accept-ranges": "bytes",
+      "cache-control": IMMUTABLE,
+    },
+  });
+}
+
+function serveStatic(pathname: string): Response {
+  const relative = pathname === "/" ? "index.html" : pathname.slice(1);
+  const candidate = join(DIST_DIR, relative);
+  const file = candidate.startsWith(DIST_DIR) && extname(relative) ? Bun.file(candidate) : null;
+  if (file?.size) {
+    return new Response(file, {
+      headers: { "cache-control": relative.startsWith("assets/") ? IMMUTABLE : "no-cache" },
+    });
+  }
+  const shell = Bun.file(join(DIST_DIR, "index.html"));
+  if (!shell.size) {
+    return new Response("Frontend is not built yet. Run `bun run build`.", { status: 503 });
+  }
+  return new Response(shell, { headers: { "content-type": "text/html; charset=utf-8", "cache-control": "no-cache" } });
+}
+
+const server = Bun.serve({
+  port: PORT,
+  idleTimeout: 60,
+  development: false,
+  async fetch(request) {
+    const url = new URL(request.url);
+    const { pathname } = url;
+
+    if (pathname.startsWith("/media/")) {
+      return serveMedia(decodeURIComponent(pathname.slice("/media/".length)), request);
+    }
+
+    if (pathname === "/api/bookmarks") {
+      const limit = Math.min(Number(url.searchParams.get("limit") ?? 48) || 48, 200);
+      const offset = Math.max(Number(url.searchParams.get("offset") ?? 0) || 0, 0);
+      const { total, items } = store.page(parseFilters(url), limit, offset);
+      return json({ total, offset, limit, items });
+    }
+
+    if (pathname.startsWith("/api/bookmarks/")) {
+      const bookmark = store.byId(pathname.slice("/api/bookmarks/".length));
+      return bookmark ? json(bookmark) : json({ error: "not found" }, "no-store");
+    }
+
+    if (pathname === "/api/facets") return json(store.facets(parseFilters(url)));
+
+    if (pathname === "/api/status") {
+      const meta = store.meta;
+      return json({ sourceDir: SOURCE_DIR, total: Number(meta.rows ?? 0), builtAt: meta.built_at ?? null });
+    }
+
+    if (pathname.startsWith("/api/")) return json({ error: "unknown endpoint" }, "no-store");
+
+    return serveStatic(pathname);
+  },
+});
+
+console.log(`xbkmrks api   http://localhost:${server.port}`);
+console.log(`data          ${SOURCE_DIR}`);
+
+if (DEV) {
+  const vite = Bun.spawn(["bunx", "vite", "--host", "127.0.0.1"], {
+    stdio: ["inherit", "inherit", "inherit"],
+    env: { ...process.env, XBKMRKS_API: String(server.port) },
+  });
+  process.on("SIGINT", () => {
+    vite.kill();
+    process.exit(0);
+  });
+  await vite.exited;
+}

@@ -1,0 +1,265 @@
+@import "tailwindcss";
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* ---------------------------------------------------------------------------
+   Primitives. One neutral ramp (hue 265) and one accent ramp (hue 255).
+   Never referenced by components — semantic tokens below point at them.
+   --------------------------------------------------------------------------- */
+@theme {
+  --color-n-50: oklch(0.985 0.002 265);
+  --color-n-100: oklch(0.968 0.003 265);
+  --color-n-200: oklch(0.928 0.005 265);
+  --color-n-300: oklch(0.868 0.008 265);
+  --color-n-400: oklch(0.732 0.013 265);
+  --color-n-500: oklch(0.635 0.016 265);
+  --color-n-600: oklch(0.49 0.017 265);
+  --color-n-700: oklch(0.392 0.017 265);
+  --color-n-800: oklch(0.31 0.016 265);
+  --color-n-850: oklch(0.27 0.014 265);
+  --color-n-900: oklch(0.23 0.013 265);
+  --color-n-950: oklch(0.196 0.012 265);
+  --color-n-975: oklch(0.158 0.011 265);
+
+  --color-a-300: oklch(0.822 0.088 255);
+  --color-a-400: oklch(0.74 0.14 255);
+  --color-a-500: oklch(0.655 0.184 255);
+  --color-a-600: oklch(0.556 0.192 255);
+  --color-a-700: oklch(0.472 0.166 255);
+
+  --font-sans:
+    ui-sans-serif, -apple-system, "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, "SF Mono", "JetBrains Mono", "Fira Code", monospace;
+
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1.45;
+  --text-label: 0.8125rem;
+  --text-label--line-height: 1.45;
+  --text-body: 0.9375rem;
+  --text-body--line-height: 1.55;
+  --text-title: 1.0625rem;
+  --text-title--line-height: 1.4;
+  --text-display: 1.375rem;
+  --text-display--line-height: 1.2;
+
+  --ease-out: cubic-bezier(0.2, 0, 0, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* ---------------------------------------------------------------------------
+   Semantic tokens. `inline` keeps the utilities pointing at the live variable,
+   so flipping `.dark` re-themes without regenerating classes.
+   --------------------------------------------------------------------------- */
+@theme inline {
+  --color-base: var(--bg-base);
+  --color-surface: var(--bg-surface);
+  --color-raised: var(--bg-raised);
+  --color-hover: var(--bg-hover);
+  --color-selected: var(--bg-selected);
+  --color-ink: var(--text-primary);
+  --color-ink-muted: var(--text-secondary);
+  --color-ink-faint: var(--text-tertiary);
+  --color-line: var(--border-subtle);
+  --color-line-strong: var(--border-strong);
+  --color-accent: var(--accent-solid);
+  --color-accent-ink: var(--accent-text);
+  --color-accent-wash: var(--accent-wash);
+  --color-on-accent: var(--accent-foreground);
+}
+
+:root {
+  --bg-base: var(--color-n-50);
+  --bg-surface: oklch(1 0 0);
+  --bg-raised: oklch(1 0 0);
+  --bg-hover: var(--color-n-100);
+  --bg-selected: oklch(0.655 0.184 255 / 0.1);
+  --text-primary: var(--color-n-850);
+  --text-secondary: var(--color-n-700);
+  --text-tertiary: var(--color-n-600);
+  --border-subtle: oklch(0 0 0 / 0.09);
+  --border-strong: oklch(0 0 0 / 0.16);
+  --accent-solid: var(--color-a-600);
+  --accent-text: var(--color-a-700);
+  --accent-wash: oklch(0.655 0.184 255 / 0.12);
+  --accent-foreground: oklch(1 0 0);
+  --image-ring: oklch(0 0 0 / 0.1);
+  --shadow-border:
+    0 0 0 1px oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.06), 0 2px 4px 0 oklch(0 0 0 / 0.04);
+  --shadow-border-hover:
+    0 0 0 1px oklch(0 0 0 / 0.08), 0 1px 2px -1px oklch(0 0 0 / 0.08), 0 2px 4px 0 oklch(0 0 0 / 0.06);
+  --shadow-raised:
+    0 0 0 1px oklch(0 0 0 / 0.06), 0 8px 24px -6px oklch(0 0 0 / 0.14), 0 24px 56px -12px oklch(0 0 0 / 0.14);
+}
+
+.dark {
+  --bg-base: var(--color-n-975);
+  --bg-surface: var(--color-n-950);
+  --bg-raised: var(--color-n-900);
+  --bg-hover: var(--color-n-900);
+  --bg-selected: oklch(0.655 0.184 255 / 0.16);
+  --text-primary: var(--color-n-100);
+  --text-secondary: var(--color-n-400);
+  --text-tertiary: var(--color-n-500);
+  --border-subtle: oklch(1 0 0 / 0.08);
+  --border-strong: oklch(1 0 0 / 0.16);
+  --accent-solid: var(--color-a-500);
+  --accent-text: var(--color-a-300);
+  --accent-wash: oklch(0.655 0.184 255 / 0.18);
+  --accent-foreground: var(--color-n-975);
+  --image-ring: oklch(1 0 0 / 0.1);
+  --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
+  --shadow-border-hover: 0 0 0 1px oklch(1 0 0 / 0.13);
+  --shadow-raised: 0 0 0 1px oklch(1 0 0 / 0.1), 0 16px 48px -12px oklch(0 0 0 / 0.6);
+}
+
+@layer base {
+  html {
+    color-scheme: light;
+    background-color: var(--bg-base);
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-base);
+    color: var(--text-primary);
+    font-family: var(--font-sans);
+    font-size: var(--text-body);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    overscroll-behavior-y: none;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent-solid);
+    outline-offset: 2px;
+    border-radius: 4px;
+  }
+
+  ::selection {
+    background-color: var(--accent-wash);
+  }
+
+  img,
+  video {
+    outline: 1px solid var(--image-ring);
+    outline-offset: -1px;
+  }
+
+  /* Thin, theme-aware scrollbars keep the chrome out of the way. */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  /* The app renders its own clear button; the UA one would double it. */
+  input[type="search"]::-webkit-search-cancel-button,
+  input[type="search"]::-webkit-search-decoration {
+    appearance: none;
+  }
+
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background-color: var(--border-strong);
+    border: 3px solid transparent;
+    border-radius: 999px;
+    background-clip: content-box;
+  }
+}
+
+@utility card {
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-border);
+  transition-property: box-shadow, background-color;
+  transition-duration: 150ms;
+  transition-timing-function: var(--ease-out);
+}
+
+/* Pointer-only: touch taps would otherwise leave the hover lift stuck on. */
+@media (hover: hover) and (pointer: fine) {
+  .card:hover {
+    box-shadow: var(--shadow-border-hover);
+  }
+}
+
+@utility press {
+  transition-property: scale, opacity;
+  transition-duration: 140ms;
+  transition-timing-function: var(--ease-out);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .press:active {
+    scale: 0.96;
+  }
+}
+
+/* Keyframed entrances run once per mount, so interruption is not a concern. */
+@keyframes appear {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes drawer {
+  from {
+    transform: translateX(-100%);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-appear {
+    animation: appear 200ms var(--ease-out) both;
+  }
+
+  .animate-drawer {
+    animation: drawer 240ms var(--ease-out) both;
+  }
+}
+
+.animate-fade {
+  animation: fade 160ms var(--ease-out) both;
+}
+
+/* Theme flips would otherwise smear every color transition at once. */
+.theme-swapping *,
+.theme-swapping *::before,
+.theme-swapping *::after {
+  transition: none !important;
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Out of the layout until a keyboard reaches it, then a real, visible target. */
+.skip-link {
+  position: absolute;
+  inset-inline-start: -9999px;
+  top: 0.5rem;
+  z-index: 40;
+  border-radius: 0.5rem;
+  background-color: var(--accent-solid);
+  padding: 0.375rem 0.75rem;
+  font-size: var(--text-label);
+  font-weight: 500;
+  color: var(--accent-foreground);
+}
+
+.skip-link:focus-visible {
+  inset-inline-start: 0.75rem;
+}
