@@ -1,5 +1,5 @@
 import { BookmarkX, Loader2, TriangleAlert } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Card } from "./components/Card.tsx";
 import { Reader } from "./components/Reader.tsx";
 import { Row } from "./components/Row.tsx";
@@ -9,6 +9,7 @@ import { TopBar } from "./components/TopBar.tsx";
 import { fetchFacets, fetchPage, fetchStatus, PAGE_SIZE, type Bookmark, type Facets, type Status } from "./lib/api.ts";
 import { exact } from "./lib/format.ts";
 import { EMPTY_LAYOUT, galleryLayout, listLayout, useElementWidth, useVisibleCells } from "./lib/geometry.ts";
+import { usePresence } from "./lib/presence.ts";
 import { EMPTY_FILTERS, filterParams, filterSignature, hasFilters, useUiState } from "./lib/state.ts";
 
 export function App() {
@@ -34,6 +35,10 @@ export function App() {
   stateRef.current = state;
   const activeRef = useRef(active);
   activeRef.current = active;
+  // Cells rendered before this timestamp cascade in. Typing a query is exempt:
+  // results change on every keystroke and a cascade there would only feel laggy.
+  const riseUntil = useRef(0);
+  const lastQuery = useRef(state.q);
 
   const signature = filterSignature(state);
   const terms = useMemo(() => state.q.split(/\s+/).filter((term) => term.length > 1), [state.q]);
@@ -50,6 +55,9 @@ export function App() {
     setError(null);
     fetchPage(filterParams(stateRef.current), 0, controller.signal)
       .then((page) => {
+        const typed = stateRef.current.q !== lastQuery.current;
+        lastQuery.current = stateRef.current.q;
+        riseUntil.current = typed ? 0 : performance.now() + 400;
         setItems(page.items);
         setTotal(page.total);
         setLoading(false);
@@ -164,6 +172,9 @@ export function App() {
   );
 
   const overlayOpen = Boolean(readerItem) || shortcutsOpen;
+  const reader = usePresence(readerItem, 160);
+  const shortcuts = usePresence(shortcutsOpen || null, 160);
+  const drawer = usePresence(filtersOpen || null, 200);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -240,6 +251,7 @@ export function App() {
 
   const gallery = state.view === "gallery";
   const empty = !loading && !error && items.length === 0;
+  const rising = performance.now() < riseUntil.current;
 
   return (
     <>
@@ -266,15 +278,15 @@ export function App() {
             />
           </aside>
 
-          {filtersOpen && (
-            <div className="fixed inset-0 z-40 lg:hidden">
+          {drawer.shown && (
+            <div className="fixed inset-0 z-40 lg:hidden" data-closing={drawer.closing || undefined}>
               <button
                 type="button"
                 aria-label="Close filters"
                 onClick={() => setFiltersOpen(false)}
-                className="animate-fade absolute inset-0 cursor-default bg-black/50"
+                className="overlay-backdrop absolute inset-0 cursor-default bg-black/50"
               />
-              <div className="animate-drawer absolute inset-y-0 start-0 w-[300px] bg-base shadow-[var(--shadow-raised)]">
+              <div className="overlay-drawer absolute inset-y-0 start-0 w-[300px] bg-base shadow-[var(--shadow-raised)]">
                 <Sidebar
                   facets={facets}
                   state={state}
@@ -303,12 +315,15 @@ export function App() {
                   return (
                     <div
                       key={item.id}
-                      className="absolute"
-                      style={{
-                        transform: `translate3d(${cell.x}px, ${cell.y}px, 0)`,
-                        width: cell.width,
-                        height: cell.height,
-                      }}
+                      className={rising ? "rise absolute" : "absolute"}
+                      style={
+                        {
+                          transform: `translate3d(${cell.x}px, ${cell.y}px, 0)`,
+                          width: cell.width,
+                          height: cell.height,
+                          "--i": Math.min(cell.index, 14),
+                        } as CSSProperties
+                      }
                     >
                       {gallery ? (
                         <Card
@@ -350,7 +365,7 @@ export function App() {
 
               {appending && (
                 <p className="flex items-center justify-center gap-2 py-8 text-label text-ink-faint">
-                  <Loader2 className="size-4 animate-spin" strokeWidth={1.75} />
+                  <Loader2 className="size-4 animate-spin [animation-duration:700ms]" strokeWidth={1.75} />
                   Loading more
                 </p>
               )}
@@ -362,7 +377,7 @@ export function App() {
               )}
 
               {empty && (
-                <div className="mx-auto mt-24 max-w-sm text-center">
+                <div className="animate-appear mx-auto mt-24 max-w-sm text-center">
                   <BookmarkX className="mx-auto size-8 text-ink-faint" strokeWidth={1.25} />
                   <h2 className="mt-3 text-title font-semibold text-ink">Nothing matches</h2>
                   <p className="mt-1 text-label text-ink-muted" style={{ textWrap: "pretty" }}>
@@ -383,7 +398,7 @@ export function App() {
               )}
 
               {error && (
-                <div className="mx-auto mt-24 max-w-sm text-center">
+                <div className="animate-appear mx-auto mt-24 max-w-sm text-center">
                   <TriangleAlert className="mx-auto size-8 text-ink-faint" strokeWidth={1.25} />
                   <h2 className="mt-3 text-title font-semibold text-ink">Could not load bookmarks</h2>
                   <p className="mt-1 text-label text-ink-muted">{error}</p>
@@ -405,11 +420,12 @@ export function App() {
         {loading ? "Loading bookmarks" : `${exact(total)} bookmarks match`}
       </p>
 
-      {readerItem && (
+      {reader.shown && (
         <Reader
-          item={readerItem}
+          item={reader.shown}
           position={openIndex}
           total={total}
+          closing={reader.closing}
           onClose={closeReader}
           onStep={step}
           onFilterAuthor={(handle) => {
@@ -418,7 +434,7 @@ export function App() {
         />
       )}
 
-      {shortcutsOpen && <Shortcuts onClose={() => setShortcutsOpen(false)} />}
+      {shortcuts.shown && <Shortcuts closing={shortcuts.closing} onClose={() => setShortcutsOpen(false)} />}
     </>
   );
 }

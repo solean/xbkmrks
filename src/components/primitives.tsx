@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type MouseEvent, type ReactNode } from "react";
 import { mediaSrc } from "../lib/api.ts";
 
 type ImageSource = { file: string | null; url: string | null };
@@ -38,6 +38,11 @@ export function Avatar({ file, url, name, handle, size = 34 }: ImageSource & { n
   );
 }
 
+/** Marks an image loaded without a re-render; CSS fades `[data-fade]` in on that flag. */
+function markLoaded(node: HTMLImageElement | null) {
+  if (node?.complete) node.dataset.loaded = "";
+}
+
 export function Thumb({
   file,
   url,
@@ -56,13 +61,18 @@ export function Thumb({
 
   return (
     <img
+      ref={markLoaded}
       src={src}
       alt={alt}
       width={width}
       height={height}
       loading={eager ? "eager" : "lazy"}
       decoding="async"
+      data-fade=""
       className={`bg-hover object-cover ${className}`}
+      onLoad={(event) => {
+        event.currentTarget.dataset.loaded = "";
+      }}
       onError={() => setFailed(local ? "local" : "all")}
     />
   );
@@ -76,7 +86,7 @@ export function IconButton({
   className = "",
 }: {
   label: string;
-  onClick: () => void;
+  onClick: (event: MouseEvent<HTMLButtonElement>) => void;
   children: ReactNode;
   active?: boolean;
   className?: string;
@@ -94,6 +104,49 @@ export function IconButton({
     >
       {children}
     </button>
+  );
+}
+
+/** Icon-only option group whose highlight slides to the chosen option. */
+export function Segmented<T extends string>({
+  label,
+  options,
+  value,
+  onChange,
+}: {
+  label: string;
+  options: { value: T; label: string; icon: ReactNode }[];
+  value: T;
+  onChange: (value: T) => void;
+}) {
+  const index = Math.max(0, options.findIndex((option) => option.value === value));
+  return (
+    <div
+      role="group"
+      aria-label={label}
+      className="relative flex shrink-0 items-center gap-0.5 rounded-lg bg-surface p-0.5 shadow-[var(--shadow-border)]"
+    >
+      <span
+        aria-hidden="true"
+        className="segmented-pill absolute start-0.5 top-0.5 size-8 rounded-lg bg-selected"
+        style={{ "--index": index } as CSSProperties}
+      />
+      {options.map((option) => (
+        <button
+          key={option.value}
+          type="button"
+          aria-label={option.label}
+          aria-pressed={option.value === value}
+          title={option.label}
+          onClick={() => onChange(option.value)}
+          className={`press relative grid size-8 place-items-center rounded-lg transition-colors duration-150 ease-out ${
+            option.value === value ? "text-accent-ink" : "text-ink-muted hover:bg-hover hover:text-ink"
+          }`}
+        >
+          {option.icon}
+        </button>
+      ))}
+    </div>
   );
 }
 

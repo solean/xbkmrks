@@ -1,22 +1,55 @@
 import { LayoutGrid, Moon, Rows3, Search, SlidersHorizontal, Sun, X } from "lucide-react";
-import { useEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { flushSync } from "react-dom";
 import { exact } from "../lib/format.ts";
-import { SORT_LABELS, type Sort, type UiState } from "../lib/state.ts";
-import { IconButton } from "./primitives.tsx";
+import { SORT_LABELS, type Sort, type UiState, type View } from "../lib/state.ts";
+import { IconButton, Segmented } from "./primitives.tsx";
+
+const VIEWS: { value: View; label: string; icon: ReactNode }[] = [
+  { value: "gallery", label: "Gallery view", icon: <LayoutGrid className="size-4" strokeWidth={1.75} /> },
+  { value: "list", label: "List view", icon: <Rows3 className="size-4" strokeWidth={1.75} /> },
+];
 
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
-  const toggle = () => {
+
+  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
     const root = document.documentElement;
-    // A theme flip re-colors nearly every element; transitions would smear the swap.
-    root.classList.add("theme-swapping");
     const next = !root.classList.contains("dark");
-    root.classList.toggle("dark", next);
-    localStorage.setItem("xbkmrks:theme", next ? "dark" : "light");
-    setDark(next);
-    void root.offsetHeight;
-    requestAnimationFrame(() => root.classList.remove("theme-swapping"));
+    const apply = () => {
+      // A theme flip re-colors nearly every element; transitions would smear the swap.
+      root.classList.add("theme-swapping");
+      root.classList.toggle("dark", next);
+      localStorage.setItem("xbkmrks:theme", next ? "dark" : "light");
+      setDark(next);
+    };
+    const settle = () => {
+      void root.offsetHeight;
+      requestAnimationFrame(() => root.classList.remove("theme-swapping"));
+    };
+
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (reduce || typeof document.startViewTransition !== "function") {
+      apply();
+      settle();
+      return;
+    }
+
+    // The new palette grows out of the button that asked for it.
+    const box = event.currentTarget.getBoundingClientRect();
+    const x = box.left + box.width / 2;
+    const y = box.top + box.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    const transition = document.startViewTransition(() => flushSync(apply));
+    transition.ready.then(() => {
+      root.animate(
+        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+        { duration: 480, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement: "::view-transition-new(root)" },
+      );
+    });
+    transition.finished.finally(settle);
   };
+
   return { dark, toggle };
 }
 
@@ -78,7 +111,7 @@ export function TopBar({
           aria-label="Search bookmarks"
           autoComplete="off"
           spellCheck={false}
-          className="h-9 w-full rounded-lg bg-surface ps-9 pe-20 text-label text-ink shadow-[var(--shadow-border)] outline-none placeholder:text-ink-faint focus-visible:shadow-[0_0_0_2px_var(--accent-solid)]"
+          className="h-9 w-full rounded-lg bg-surface ps-9 pe-20 text-label text-ink shadow-[var(--shadow-border)] outline-none transition-shadow duration-150 ease-out placeholder:text-ink-faint focus-visible:shadow-[0_0_0_2px_var(--accent-solid)]"
         />
         {draft ? (
           <button
@@ -99,8 +132,9 @@ export function TopBar({
         )}
       </div>
 
+      {/* Refetches finish in milliseconds; the previous count reads better than a flash of "Loading…". */}
       <p className="tabular hidden w-24 shrink-0 text-caption text-ink-faint md:block">
-        {loading ? "Loading…" : `${exact(total)} result${total === 1 ? "" : "s"}`}
+        {loading && total === 0 ? "Loading…" : `${exact(total)} result${total === 1 ? "" : "s"}`}
       </p>
 
       <label className="relative hidden shrink-0 items-center sm:flex">
@@ -126,17 +160,12 @@ export function TopBar({
         </svg>
       </label>
 
-      <div className="flex shrink-0 items-center gap-0.5 rounded-lg bg-surface p-0.5 shadow-[var(--shadow-border)]">
-        <IconButton label="Gallery view" active={state.view === "gallery"} onClick={() => patch({ view: "gallery" })}>
-          <LayoutGrid className="size-4" strokeWidth={1.75} />
-        </IconButton>
-        <IconButton label="List view" active={state.view === "list"} onClick={() => patch({ view: "list" })}>
-          <Rows3 className="size-4" strokeWidth={1.75} />
-        </IconButton>
-      </div>
+      <Segmented label="Layout" options={VIEWS} value={state.view} onChange={(view) => patch({ view })} />
 
       <IconButton label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>
-        {dark ? <Sun className="size-4" strokeWidth={1.75} /> : <Moon className="size-4" strokeWidth={1.75} />}
+        <span key={String(dark)} className="animate-pop grid place-items-center">
+          {dark ? <Sun className="size-4" strokeWidth={1.75} /> : <Moon className="size-4" strokeWidth={1.75} />}
+        </span>
       </IconButton>
 
       <button

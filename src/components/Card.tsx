@@ -43,7 +43,7 @@ export function MediaGrid({ media, height, alt }: { media: Media[]; height: numb
           className="relative overflow-hidden"
           style={tiles.length === 3 && index === 0 ? { gridRow: "span 2" } : undefined}
         >
-          <Thumb file={item.file} url={item.url} alt={index === 0 ? alt : ""} className="size-full" />
+          <Thumb file={item.file} url={item.url} alt={index === 0 ? alt : ""} className="zoom size-full" />
           {(item.type === "video" || item.type === "gif") && (
             <span className="pointer-events-none absolute inset-0 grid place-items-center">
               <span className="grid size-11 place-items-center rounded-full bg-black/55 text-white backdrop-blur-sm">

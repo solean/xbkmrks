@@ -13,30 +13,32 @@ const KEYS: [string, string][] = [
   ["?", "This list"],
 ];
 
-export function Shortcuts({ onClose }: { onClose: () => void }) {
+export function Shortcuts({ closing, onClose }: { closing: boolean; onClose: () => void }) {
   const panel = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const restore = document.activeElement as HTMLElement | null;
     panel.current?.focus();
+    return () => restore?.focus?.();
+  }, []);
+
+  useEffect(() => {
+    if (closing) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("keydown", onKey);
-      restore?.focus?.();
-    };
-  }, [onClose]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [closing, onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 grid place-items-center p-6">
+    <div className="fixed inset-0 z-50 grid place-items-center p-6" data-closing={closing || undefined}>
       <button
         type="button"
         aria-label="Close shortcuts"
         tabIndex={-1}
         onClick={onClose}
-        className="animate-fade absolute inset-0 cursor-default bg-black/55 backdrop-blur-[2px]"
+        className="overlay-backdrop absolute inset-0 cursor-default bg-black/55 backdrop-blur-[2px]"
       />
       <div
         ref={panel}
@@ -44,7 +46,7 @@ export function Shortcuts({ onClose }: { onClose: () => void }) {
         aria-modal="true"
         aria-labelledby="shortcuts-title"
         tabIndex={-1}
-        className="animate-appear relative w-full max-w-sm rounded-2xl bg-raised p-1.5 shadow-[var(--shadow-raised)]"
+        className="overlay-panel relative w-full max-w-sm rounded-2xl bg-raised p-1.5 shadow-[var(--shadow-raised)]"
       >
         <div className="flex items-center justify-between px-2.5 py-1.5">
           <h2 id="shortcuts-title" className="text-title font-semibold text-ink">

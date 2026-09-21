@@ -97,6 +97,7 @@ export function Reader({
   item,
   position,
   total,
+  closing,
   onClose,
   onStep,
   onFilterAuthor,
@@ -104,6 +105,7 @@ export function Reader({
   item: Bookmark;
   position: number;
   total: number;
+  closing: boolean;
   onClose: () => void;
   onStep: (delta: number) => void;
   onFilterAuthor: (handle: string) => void;
@@ -124,6 +126,13 @@ export function Reader({
   }, [item.id]);
 
   useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 1800);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  useEffect(() => {
+    if (closing) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -136,7 +145,7 @@ export function Reader({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, onStep]);
+  }, [closing, onClose, onStep]);
 
   const trapTab = (event: React.KeyboardEvent) => {
     if (event.key !== "Tab" || !panel.current) return;
@@ -158,13 +167,16 @@ export function Reader({
   const quoted = item.quoted;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden p-0 sm:items-center sm:p-6">
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-hidden p-0 sm:items-center sm:p-6"
+      data-closing={closing || undefined}
+    >
       <button
         type="button"
         aria-label="Close reader"
         tabIndex={-1}
         onClick={onClose}
-        className="animate-fade absolute inset-0 cursor-default bg-black/55 backdrop-blur-[2px]"
+        className="overlay-backdrop absolute inset-0 cursor-default bg-black/55 backdrop-blur-[2px]"
       />
       <div
         ref={panel}
@@ -173,7 +185,7 @@ export function Reader({
         aria-labelledby="reader-author"
         tabIndex={-1}
         onKeyDown={trapTab}
-        className="animate-appear relative flex max-h-dvh w-full flex-col overflow-hidden bg-raised shadow-[var(--shadow-raised)] sm:max-h-[90dvh] sm:max-w-[42rem] sm:rounded-2xl"
+        className="overlay-panel relative flex max-h-dvh w-full flex-col overflow-hidden bg-raised shadow-[var(--shadow-raised)] sm:max-h-[90dvh] sm:max-w-[42rem] sm:rounded-2xl"
         style={{ overscrollBehavior: "contain" }}
       >
         <header className="flex items-center gap-2.5 border-b border-line px-4 py-3">
@@ -340,9 +352,13 @@ export function Reader({
               navigator.clipboard?.writeText(item.url);
               setCopied(true);
             }}
-            className="press inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-label text-ink-muted transition-colors duration-150 ease-out hover:bg-hover hover:text-ink"
+            className={`press inline-flex h-9 items-center gap-1.5 rounded-lg px-3 text-label transition-colors duration-150 ease-out hover:bg-hover ${
+              copied ? "text-accent-ink" : "text-ink-muted hover:text-ink"
+            }`}
           >
-            {copied ? <Check className="size-4" strokeWidth={2} /> : <Copy className="size-4" strokeWidth={1.5} />}
+            <span key={String(copied)} className="animate-pop grid place-items-center">
+              {copied ? <Check className="size-4" strokeWidth={2} /> : <Copy className="size-4" strokeWidth={1.5} />}
+            </span>
             {copied ? "Copied" : "Copy link"}
           </button>
           <span className="flex-1" />
