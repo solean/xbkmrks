@@ -324,11 +324,20 @@ img[data-fade].zoom {
   transition: translate 220ms var(--ease-spring);
 }
 
-/* Theme flips reveal the new palette in a circle growing from the toggle. */
-::view-transition-old(root),
-::view-transition-new(root) {
+/* Theme flips crossfade: the new palette fades in over a frozen snapshot of the old one. */
+::view-transition-old(root) {
   animation: none;
+}
+
+::view-transition-new(root) {
+  animation: theme-fade 180ms ease;
   mix-blend-mode: normal;
+}
+
+@keyframes theme-fade {
+  from {
+    opacity: 0;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

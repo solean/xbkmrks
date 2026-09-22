@@ -1,5 +1,5 @@
 import { LayoutGrid, Moon, Rows3, Search, SlidersHorizontal, Sun, X } from "lucide-react";
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode, type RefObject } from "react";
+import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { exact } from "../lib/format.ts";
 import { SORT_LABELS, type Sort, type UiState, type View } from "../lib/state.ts";
@@ -13,7 +13,7 @@ const VIEWS: { value: View; label: string; icon: ReactNode }[] = [
 function useTheme() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains("dark"));
 
-  const toggle = (event: MouseEvent<HTMLButtonElement>) => {
+  const toggle = () => {
     const root = document.documentElement;
     const next = !root.classList.contains("dark");
     const apply = () => {
@@ -28,25 +28,14 @@ function useTheme() {
       requestAnimationFrame(() => root.classList.remove("theme-swapping"));
     };
 
-    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (reduce || typeof document.startViewTransition !== "function") {
+    if (typeof document.startViewTransition !== "function") {
       apply();
       settle();
       return;
     }
 
-    // The new palette grows out of the button that asked for it.
-    const box = event.currentTarget.getBoundingClientRect();
-    const x = box.left + box.width / 2;
-    const y = box.top + box.height / 2;
-    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    // Snapshot-based crossfade: every surface changes color in lockstep.
     const transition = document.startViewTransition(() => flushSync(apply));
-    transition.ready.then(() => {
-      root.animate(
-        { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
-        { duration: 480, easing: "cubic-bezier(0.2, 0, 0, 1)", pseudoElement: "::view-transition-new(root)" },
-      );
-    });
     transition.finished.finally(settle);
   };
 
