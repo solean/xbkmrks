@@ -314,8 +314,8 @@ img[data-fade].zoom {
 
 /* Result cells cascade in after a filter change; `--i` is the visual order. */
 .rise > * {
-  animation: rise 320ms var(--ease-out) both;
-  animation-delay: calc(var(--i, 0) * 26ms);
+  animation: rise 220ms var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 16ms);
 }
 
 /* The view toggle's highlight slides between options instead of blinking. */

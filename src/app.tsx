@@ -57,7 +57,7 @@ export function App() {
       .then((page) => {
         const typed = stateRef.current.q !== lastQuery.current;
         lastQuery.current = stateRef.current.q;
-        riseUntil.current = typed ? 0 : performance.now() + 400;
+        riseUntil.current = typed ? 0 : performance.now() + 250;
         setItems(page.items);
         setTotal(page.total);
         setLoading(false);
