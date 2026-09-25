@@ -22,8 +22,9 @@ if (!indexIsCurrent()) {
 
 const store = new BookmarkStore(INDEX_DB);
 
-function json(data: unknown, cache = "no-store") {
+function json(data: unknown, cache = "no-store", status = 200) {
   return new Response(JSON.stringify(data), {
+    status,
     headers: { "content-type": "application/json; charset=utf-8", "cache-control": cache },
   });
 }
@@ -104,17 +105,18 @@ const server = Bun.serve({
 
     if (pathname.startsWith("/api/bookmarks/")) {
       const bookmark = store.byId(pathname.slice("/api/bookmarks/".length));
-      return bookmark ? json(bookmark) : json({ error: "not found" }, "no-store");
+      return bookmark ? json(bookmark) : json({ error: "not found" }, "no-store", 404);
     }
 
     if (pathname === "/api/facets") return json(store.facets(parseFilters(url)));
+    if (pathname === "/api/insights") return json(store.insights(parseFilters(url)));
 
     if (pathname === "/api/status") {
       const meta = store.meta;
       return json({ sourceDir: SOURCE_DIR, total: Number(meta.rows ?? 0), builtAt: meta.built_at ?? null });
     }
 
-    if (pathname.startsWith("/api/")) return json({ error: "unknown endpoint" }, "no-store");
+    if (pathname.startsWith("/api/")) return json({ error: "unknown endpoint" }, "no-store", 404);
 
     return serveStatic(pathname);
   },

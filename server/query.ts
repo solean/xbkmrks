@@ -1,5 +1,5 @@
 import { Database } from "bun:sqlite";
-import type { Bookmark, Facets, Media, QuotedTweet } from "./types.ts";
+import { AUDIENCE_BANDS, type Bookmark, type BookmarkKind, type Facets, type Insights, type Media, type QuotedTweet } from "./types.ts";
 
 export type Sort = "saved" | "saved-asc" | "posted" | "posted-asc" | "likes" | "bookmarks" | "random";
 
@@ -248,6 +248,80 @@ export class BookmarkStore {
       languages: tally("b.lang", "languages", 24),
       months,
     };
+  }
+
+  insights(filters: Filters): Insights {
+    const base = compose(filters);
+    const summary = this.db
+      .query<{ total: number; authors: number }, Params>(
+        `SELECT count(*) AS total, count(DISTINCT b.author_handle) AS authors ${base.from}${base.where}`,
+      )
+      .get(base.params)!;
+
+    const authorQuery = compose(filters, undefined, ["b.author_handle IS NOT NULL"]);
+    const oneOffAuthors = this.db
+      .query<{ n: number }, Params>(
+        `SELECT count(*) AS n FROM (SELECT 1 ${authorQuery.from}${authorQuery.where}
+         GROUP BY b.author_handle HAVING count(*) = 1)`,
+      )
+      .get(authorQuery.params)!.n;
+
+    const points = this.db
+      .query<Insights["points"][number], Params>(
+        `SELECT b.id, b.likes, b.bookmarks, b.kind, b.posted_at, b.author_handle ${base.from}${base.where}`,
+      )
+      .values(base.params) as Insights["points"];
+
+    const monthQuery = compose(filters, "dates", ["b.posted_at IS NOT NULL"]);
+    const monthRows = this.db
+      .query<{ month: string; kind: BookmarkKind; count: number }, Params>(
+        `SELECT strftime('%Y-%m', b.posted_at / 1000, 'unixepoch') AS month, b.kind AS kind, count(*) AS count
+         ${monthQuery.from}${monthQuery.where} GROUP BY month, kind ORDER BY month ASC`,
+      )
+      .all(monthQuery.params);
+    const months: Insights["months"] = [];
+    for (const row of monthRows) {
+      let last = months.at(-1);
+      if (last?.month !== row.month) {
+        last = { month: row.month, photo: 0, video: 0, link: 0, text: 0 };
+        months.push(last);
+      }
+      last[row.kind] = row.count;
+    }
+
+    const topAuthors = this.db
+      .query<Insights["topAuthors"][number], Params>(
+        `SELECT b.author_handle AS handle, max(b.author_name) AS name, max(b.author_avatar) AS avatar,
+                max(b.author_avatar_url) AS avatarUrl, count(*) AS count
+         ${authorQuery.from}${authorQuery.where}
+         GROUP BY b.author_handle ORDER BY count DESC, handle ASC LIMIT 10`,
+      )
+      .all(authorQuery.params);
+
+    // Band edges are powers of ten; CASE avoids depending on SQLite's optional math functions.
+    const audienceQuery = compose(filters, undefined, ["b.author_followers IS NOT NULL"]);
+    const audienceRows = this.db
+      .query<{ band: number; count: number }, Params>(
+        `SELECT CASE WHEN b.author_followers < 1000 THEN 0 WHEN b.author_followers < 10000 THEN 1
+                     WHEN b.author_followers < 100000 THEN 2 WHEN b.author_followers < 1000000 THEN 3
+                     ELSE 4 END AS band, count(*) AS count
+         ${audienceQuery.from}${audienceQuery.where} GROUP BY band`,
+      )
+      .all(audienceQuery.params);
+    const audience = AUDIENCE_BANDS.map(() => 0);
+    for (const row of audienceRows) audience[row.band] = row.count;
+
+    // A like floor keeps a 3-like, 9-save post from outranking genuinely widely-saved ones.
+    const keeperQuery = compose(filters, undefined, ["b.likes >= 50"]);
+    const keepers = this.db
+      .query<Row, Params>(
+        `SELECT ${SELECT_COLUMNS} ${keeperQuery.from}${keeperQuery.where}
+         ORDER BY CAST(b.bookmarks AS REAL) / b.likes DESC LIMIT 5`,
+      )
+      .all(keeperQuery.params)
+      .map(hydrate);
+
+    return { ...summary, oneOffAuthors, months, points, topAuthors, audience, keepers };
   }
 }
 

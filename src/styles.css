@@ -67,6 +67,10 @@
   --color-accent-ink: var(--accent-text);
   --color-accent-wash: var(--accent-wash);
   --color-on-accent: var(--accent-foreground);
+  --color-chart-photo: var(--chart-photo);
+  --color-chart-video: var(--chart-video);
+  --color-chart-link: var(--chart-link);
+  --color-chart-text: var(--chart-text);
 }
 
 :root {
@@ -85,6 +89,14 @@
   --accent-wash: oklch(0.655 0.184 255 / 0.12);
   --accent-foreground: oklch(1 0 0);
   --image-ring: oklch(0 0 0 / 0.1);
+  /* Categorical chart hues for bookmark kinds; each clears 3:1 against the surface. */
+  --chart-photo: oklch(0.64 0.15 55);
+  --chart-video: oklch(0.56 0.17 300);
+  --chart-link: oklch(0.6 0.11 175);
+  --chart-text: var(--color-n-500);
+  /* Neutral marks: bars read at 3:1 on the surface; heat is the high-contrast end for heatmap peaks. */
+  --chart-mark: var(--color-n-500);
+  --chart-heat: var(--color-n-800);
   --shadow-border:
     0 0 0 1px oklch(0 0 0 / 0.06), 0 1px 2px -1px oklch(0 0 0 / 0.06), 0 2px 4px 0 oklch(0 0 0 / 0.04);
   --shadow-border-hover:
@@ -110,6 +122,10 @@
   --accent-wash: oklch(0.655 0.184 255 / 0.18);
   --accent-foreground: var(--color-n-975);
   --image-ring: oklch(1 0 0 / 0.1);
+  --chart-photo: oklch(0.76 0.13 65);
+  --chart-video: oklch(0.7 0.14 300);
+  --chart-link: oklch(0.74 0.11 175);
+  --chart-heat: var(--color-n-200);
   --shadow-border: 0 0 0 1px oklch(1 0 0 / 0.08);
   --shadow-border-hover: 0 0 0 1px oklch(1 0 0 / 0.13);
   --shadow-raised: 0 0 0 1px oklch(1 0 0 / 0.1), 0 16px 48px -12px oklch(0 0 0 / 0.6);

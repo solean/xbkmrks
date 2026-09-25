@@ -1,4 +1,4 @@
-import { LayoutGrid, Moon, Rows3, Search, SlidersHorizontal, Sun, X } from "lucide-react";
+import { ChartColumn, LayoutGrid, Moon, Rows3, Search, SlidersHorizontal, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { exact } from "../lib/format.ts";
@@ -8,6 +8,7 @@ import { IconButton, Segmented, Select } from "./primitives.tsx";
 const VIEWS: { value: View; label: string; icon: ReactNode }[] = [
   { value: "gallery", label: "Gallery view", icon: <LayoutGrid className="size-4" strokeWidth={1.75} /> },
   { value: "list", label: "List view", icon: <Rows3 className="size-4" strokeWidth={1.75} /> },
+  { value: "insights", label: "Insights", icon: <ChartColumn className="size-4" strokeWidth={1.75} /> },
 ];
 
 function useTheme() {
@@ -134,7 +135,7 @@ export function TopBar({
           patch({ sort, seed: sort === "random" ? Math.floor(Math.random() * 100_000) : state.seed })
         }
         align="end"
-        className="hidden shrink-0 sm:block"
+        className={state.view === "insights" ? "hidden" : "hidden shrink-0 sm:block"}
       />
 
       <Segmented label="Layout" options={VIEWS} value={state.view} onChange={(view) => patch({ view })} />

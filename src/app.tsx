@@ -1,6 +1,7 @@
 import { BookmarkX, Loader2, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { Card } from "./components/Card.tsx";
+import { Insights } from "./components/Insights.tsx";
 import { Reader } from "./components/Reader.tsx";
 import { Row } from "./components/Row.tsx";
 import { Shortcuts } from "./components/Shortcuts.tsx";
@@ -194,6 +195,16 @@ export function App() {
         return;
       }
       if (meta || event.altKey || overlayOpen) return;
+      if (event.key === "i") {
+        patch({ view: state.view === "insights" ? "gallery" : "insights" });
+        return;
+      }
+      if (event.key === "v") {
+        patch({ view: state.view === "gallery" ? "list" : "gallery" });
+        return;
+      }
+      // The rest drive the result grid, which insights hides.
+      if (state.view === "insights" && event.key !== "Escape" && event.key !== "/" && event.key !== "?") return;
 
       switch (event.key) {
         case "Escape":
@@ -231,9 +242,6 @@ export function App() {
           if (item) openReader(item.id, activeRef.current);
           break;
         }
-        case "v":
-          patch({ view: state.view === "gallery" ? "list" : "gallery" });
-          break;
         case "r":
           patch({ sort: "random", seed: Math.floor(Math.random() * 100_000) });
           break;
@@ -250,6 +258,7 @@ export function App() {
   }, [items, layout.columns, move, openReader, overlayOpen, patch, state.view]);
 
   const gallery = state.view === "gallery";
+  const insights = state.view === "insights";
   const empty = !loading && !error && items.length === 0;
   const rising = performance.now() < riseUntil.current;
 
@@ -307,7 +316,16 @@ export function App() {
             className="relative flex-1 overflow-y-auto overflow-x-hidden focus-visible:outline-none"
             style={{ overscrollBehavior: "contain" }}
           >
-            <div className={gallery ? "mx-auto max-w-[1760px] px-4 py-4" : ""}>
+            {insights && !empty && !error && (
+              <Insights
+                state={state}
+                patch={patch}
+                toggle={toggle}
+                onOpen={(id) => patch({ open: id }, true)}
+              />
+            )}
+            {/* Hidden rather than unmounted in insights, so the grid keeps its width observer and scroll state. */}
+            <div className={insights ? "hidden" : gallery ? "mx-auto max-w-[1760px] px-4 py-4" : ""}>
               <div ref={surfaceRef} className="relative" style={{ height: layout.height || undefined }}>
                 {cells.map((cell) => {
                   const item = items[cell.index];
@@ -375,43 +393,42 @@ export function App() {
                   End of {exact(total)} bookmark{total === 1 ? "" : "s"}
                 </p>
               )}
-
-              {empty && (
-                <div className="animate-appear mx-auto mt-24 max-w-sm text-center">
-                  <BookmarkX className="mx-auto size-8 text-ink-faint" strokeWidth={1.25} />
-                  <h2 className="mt-3 text-title font-semibold text-ink">Nothing matches</h2>
-                  <p className="mt-1 text-label text-ink-muted" style={{ textWrap: "pretty" }}>
-                    {hasFilters(state)
-                      ? "Try fewer filters, or a shorter search."
-                      : "No bookmarks in the index yet. Run `ft sync`, then reload."}
-                  </p>
-                  {hasFilters(state) && (
-                    <button
-                      type="button"
-                      onClick={() => patch(EMPTY_FILTERS)}
-                      className="press mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-label font-medium text-on-accent"
-                    >
-                      Reset filters
-                    </button>
-                  )}
-                </div>
-              )}
-
-              {error && (
-                <div className="animate-appear mx-auto mt-24 max-w-sm text-center">
-                  <TriangleAlert className="mx-auto size-8 text-ink-faint" strokeWidth={1.25} />
-                  <h2 className="mt-3 text-title font-semibold text-ink">Could not load bookmarks</h2>
-                  <p className="mt-1 text-label text-ink-muted">{error}</p>
+            </div>
+            {empty && (
+              <div className="animate-appear mx-auto mt-24 max-w-sm text-center">
+                <BookmarkX className="mx-auto size-8 text-ink-faint" strokeWidth={1.25} />
+                <h2 className="mt-3 text-title font-semibold text-ink">Nothing matches</h2>
+                <p className="mt-1 text-label text-ink-muted" style={{ textWrap: "pretty" }}>
+                  {hasFilters(state)
+                    ? "Try fewer filters, or a shorter search."
+                    : "No bookmarks in the index yet. Run `ft sync`, then reload."}
+                </p>
+                {hasFilters(state) && (
                   <button
                     type="button"
-                    onClick={() => setAttempt((value) => value + 1)}
+                    onClick={() => patch(EMPTY_FILTERS)}
                     className="press mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-label font-medium text-on-accent"
                   >
-                    Try again
+                    Reset filters
                   </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
+
+            {error && (
+              <div className="animate-appear mx-auto mt-24 max-w-sm text-center">
+                <TriangleAlert className="mx-auto size-8 text-ink-faint" strokeWidth={1.25} />
+                <h2 className="mt-3 text-title font-semibold text-ink">Could not load bookmarks</h2>
+                <p className="mt-1 text-label text-ink-muted">{error}</p>
+                <button
+                  type="button"
+                  onClick={() => setAttempt((value) => value + 1)}
+                  className="press mt-4 inline-flex h-9 items-center rounded-lg bg-accent px-3.5 text-label font-medium text-on-accent"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
           </main>
         </div>
       </div>

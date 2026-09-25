@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
 export type Sort = "saved" | "saved-asc" | "posted" | "posted-asc" | "likes" | "bookmarks" | "random";
-export type View = "gallery" | "list";
+export type View = "gallery" | "list" | "insights";
 
 export type UiState = {
   q: string;
@@ -61,7 +61,7 @@ export function parseState(search: string): UiState {
     to: params.get("to") ?? "",
     sort: sort in SORT_LABELS ? sort : "saved",
     seed: Number(params.get("seed")) || 1,
-    view: view === "list" ? "list" : "gallery",
+    view: view === "list" || view === "insights" ? view : "gallery",
     open: params.get("open"),
   };
 }

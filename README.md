@@ -30,20 +30,25 @@ FT_BOOKMARKS_DIR=/path/to/data bun start
   posts and link targets, with matches highlighted in the results.
 - **Faceted filters** — type, author, topic, domain, year, language — where every count reflects the
   other active filters, so no combination leads to an empty screen by surprise.
+- **Insights view** (`i`, or the chart button) over whatever the filters match: a posted-month timeline
+  stacked by type where dragging across months sets the date filter, a log–log likes-versus-saves map
+  (click a dot to read it) with the posts saved most relative to their likes, a weekday × hour heatmap
+  in local time, the follower-count spread of the authors, and the most bookmarked authors.
 - **Reader** with the untruncated post, full-resolution media, local video playback with range
   requests, the quoted post, outgoing links, engagement counts and one click to x.com.
 - **Keyboard first**: `/` or `⌘K` search, `j`/`k` and arrows to move, `Enter` to read, `←`/`→` to
-  step through results, `v` to switch views, `r` to reshuffle, `?` for the full list.
+  step through results, `v` to switch gallery and list, `i` for insights, `r` to reshuffle, `?` for
+  the full list.
 - Light and dark themes, deep-linkable state (every filter, sort and open post lives in the URL).
 
 ## How it is put together
 
 ```
 server/indexer.ts   bookmarks.jsonl + media-manifest.json + bookmarks.db -> data/index.db
-server/query.ts     filters, FTS ranking, facet counts
+server/query.ts     filters, FTS ranking, facet counts, insights aggregates
 server/index.ts     JSON API, byte-range media streaming, static hosting
 src/lib/geometry.ts masonry/list layout + band-based virtualization
-src/components/     top bar, sidebar facets, card, row, reader, shortcuts
+src/components/     top bar, sidebar facets, card, row, reader, insights, shortcuts
 ```
 
 The derived index exists because the synced `bookmarks.db` has no media columns and stores

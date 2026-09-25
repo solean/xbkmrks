@@ -9,6 +9,7 @@ const KEYS: [string, string][] = [
   ["Enter", "Open the reader"],
   ["Esc", "Close the reader or leave the search field"],
   ["v", "Switch gallery and list"],
+  ["i", "Toggle insights"],
   ["r", "Reshuffle"],
   ["?", "This list"],
 ];

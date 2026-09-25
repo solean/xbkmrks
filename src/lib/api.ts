@@ -1,6 +1,6 @@
-import type { Bookmark, Facets, Media, QuotedTweet } from "../../server/types.ts";
+import type { Bookmark, Facets, Insights, Media, QuotedTweet } from "../../server/types.ts";
 
-export type { Bookmark, Facets, Media, QuotedTweet };
+export type { Bookmark, Facets, Insights, Media, QuotedTweet };
 
 export type Page = { total: number; offset: number; limit: number; items: Bookmark[] };
 export type Status = { sourceDir: string; total: number; builtAt: string | null };
@@ -22,6 +22,10 @@ export function fetchPage(params: URLSearchParams, offset: number, signal?: Abor
 
 export function fetchFacets(params: URLSearchParams, signal?: AbortSignal): Promise<Facets> {
   return get<Facets>(`/api/facets?${params}`, signal);
+}
+
+export function fetchInsights(params: URLSearchParams, signal?: AbortSignal): Promise<Insights> {
+  return get<Insights>(`/api/insights?${params}`, signal);
 }
 
 export function fetchStatus(signal?: AbortSignal): Promise<Status> {

@@ -66,3 +66,24 @@ export type Facets = {
   languages: { value: string; count: number }[];
   months: { month: string; count: number }[];
 };
+
+export type BookmarkKind = Bookmark["kind"];
+
+/** Follower-count bands for "who do you bookmark"; order is fixed, smallest first. */
+export const AUDIENCE_BANDS = ["Under 1K", "1K–10K", "10K–100K", "100K–1M", "1M+"] as const;
+
+export type Insights = {
+  total: number;
+  authors: number;
+  /** Authors who appear exactly once in the matching set. */
+  oneOffAuthors: number;
+  /** Posted-month histogram split by kind. Ignores the date filter so the brush keeps its context. */
+  months: ({ month: string } & Record<BookmarkKind, number>)[];
+  /** One tuple per matching bookmark: id, likes, saves, kind, postedAt, author handle. */
+  points: [string, number, number, BookmarkKind, number | null, string | null][];
+  topAuthors: { handle: string; name: string; avatar: string | null; avatarUrl: string | null; count: number }[];
+  /** Bookmark counts per `AUDIENCE_BANDS` entry, same order. */
+  audience: number[];
+  /** Posts saved most often relative to their likes — reference material rather than applause. */
+  keepers: Bookmark[];
+};
