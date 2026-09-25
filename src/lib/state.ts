@@ -29,6 +29,8 @@ export const SORT_LABELS: Record<Sort, string> = {
   random: "Shuffle",
 };
 
+export const SORT_OPTIONS = (Object.keys(SORT_LABELS) as Sort[]).map((value) => ({ value, label: SORT_LABELS[value] }));
+
 const LIST_KEYS: Record<string, keyof UiState> = {
   author: "authors",
   kind: "kinds",

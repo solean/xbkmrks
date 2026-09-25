@@ -2,8 +2,8 @@ import { FileText, Images, Link2, Play, RotateCcw, Search, Sparkles } from "luci
 import { useMemo, useState, type ReactNode } from "react";
 import type { Facets } from "../lib/api.ts";
 import { exact, languageLabel } from "../lib/format.ts";
-import { EMPTY_FILTERS, hasFilters, SORT_LABELS, type UiState } from "../lib/state.ts";
-import { Avatar, Chip } from "./primitives.tsx";
+import { EMPTY_FILTERS, hasFilters, SORT_OPTIONS, type UiState } from "../lib/state.ts";
+import { Avatar, Chip, Select } from "./primitives.tsx";
 
 const KINDS: { value: string; label: string; icon: ReactNode }[] = [
   { value: "photo", label: "Photos", icon: <Images className="size-3.5" strokeWidth={1.5} /> },
@@ -126,25 +126,14 @@ export function Sidebar({
       {/* The header keeps the sort control on wider screens. */}
       <div className="sm:hidden">
         <Section title="Sort">
-          <label>
-            <span className="sr-only">Sort bookmarks</span>
-            <select
-              value={state.sort}
-              onChange={(event) =>
-                patch({
-                  sort: event.target.value as UiState["sort"],
-                  seed: event.target.value === "random" ? Math.floor(Math.random() * 100_000) : state.seed,
-                })
-              }
-              className="h-9 w-full rounded-lg bg-surface px-2 text-label text-ink shadow-[var(--shadow-border)] outline-none"
-            >
-              {Object.entries(SORT_LABELS).map(([value, label]) => (
-                <option key={value} value={value}>
-                  {label}
-                </option>
-              ))}
-            </select>
-          </label>
+          <Select
+            label="Sort bookmarks"
+            options={SORT_OPTIONS}
+            value={state.sort}
+            onChange={(sort) =>
+              patch({ sort, seed: sort === "random" ? Math.floor(Math.random() * 100_000) : state.seed })
+            }
+          />
         </Section>
       </div>
 

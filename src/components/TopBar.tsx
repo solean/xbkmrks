@@ -2,8 +2,8 @@ import { LayoutGrid, Moon, Rows3, Search, SlidersHorizontal, Sun, X } from "luci
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { exact } from "../lib/format.ts";
-import { SORT_LABELS, type Sort, type UiState, type View } from "../lib/state.ts";
-import { IconButton, Segmented } from "./primitives.tsx";
+import { SORT_OPTIONS, type UiState, type View } from "../lib/state.ts";
+import { IconButton, Segmented, Select } from "./primitives.tsx";
 
 const VIEWS: { value: View; label: string; icon: ReactNode }[] = [
   { value: "gallery", label: "Gallery view", icon: <LayoutGrid className="size-4" strokeWidth={1.75} /> },
@@ -126,28 +126,16 @@ export function TopBar({
         {loading && total === 0 ? "Loading…" : `${exact(total)} result${total === 1 ? "" : "s"}`}
       </p>
 
-      <label className="relative hidden shrink-0 items-center sm:flex">
-        <span className="sr-only">Sort bookmarks</span>
-        <select
-          value={state.sort}
-          onChange={(event) =>
-            patch({
-              sort: event.target.value as Sort,
-              seed: event.target.value === "random" ? Math.floor(Math.random() * 100_000) : state.seed,
-            })
-          }
-          className="h-9 appearance-none rounded-lg bg-surface ps-3 pe-7 text-label text-ink-muted shadow-[var(--shadow-border)] outline-none hover:text-ink"
-        >
-          {Object.entries(SORT_LABELS).map(([value, label]) => (
-            <option key={value} value={value}>
-              {label}
-            </option>
-          ))}
-        </select>
-        <svg viewBox="0 0 10 6" aria-hidden="true" className="pointer-events-none absolute end-2.5 h-1.5 w-2.5 fill-none stroke-current stroke-[1.5] text-ink-faint">
-          <path d="M1 1l4 4 4-4" />
-        </svg>
-      </label>
+      <Select
+        label="Sort bookmarks"
+        options={SORT_OPTIONS}
+        value={state.sort}
+        onChange={(sort) =>
+          patch({ sort, seed: sort === "random" ? Math.floor(Math.random() * 100_000) : state.seed })
+        }
+        align="end"
+        className="hidden shrink-0 sm:block"
+      />
 
       <Segmented label="Layout" options={VIEWS} value={state.view} onChange={(view) => patch({ view })} />
 

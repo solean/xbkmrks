@@ -97,7 +97,8 @@
   --bg-base: var(--color-n-975);
   --bg-surface: var(--color-n-950);
   --bg-raised: var(--color-n-900);
-  --bg-hover: var(--color-n-900);
+  /* Translucent, so hover lifts any surface — an opaque step would vanish on raised (n-900) panels. */
+  --bg-hover: oklch(1 0 0 / 0.07);
   --bg-selected: oklch(0.655 0.184 255 / 0.16);
   --text-primary: var(--color-n-100);
   --text-secondary: var(--color-n-400);
@@ -281,6 +282,25 @@ img[data-fade].zoom {
   transition-duration: 200ms;
 }
 
+/* Anchored menus grow out of their trigger (origin set per alignment). Exit is an
+   instant unmount; keyboard opens skip the entrance via `[data-instant]`. */
+.popover {
+  opacity: 1;
+  transform: none;
+  transition:
+    opacity 150ms var(--ease-out),
+    transform 150ms var(--ease-out);
+
+  @starting-style {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.97);
+  }
+}
+
+.popover[data-instant] {
+  transition: none;
+}
+
 /* One-shot entrances for elements that mount once and never re-trigger. */
 @keyframes appear {
   from {
@@ -358,6 +378,12 @@ img[data-fade].zoom {
   [data-closing] .overlay-drawer {
     transform: none;
     opacity: 0;
+  }
+
+  .popover {
+    @starting-style {
+      transform: none;
+    }
   }
 
   .animate-appear,
