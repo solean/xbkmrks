@@ -5,6 +5,7 @@ import { Insights } from "./components/Insights.tsx";
 import { Reader } from "./components/Reader.tsx";
 import { Row } from "./components/Row.tsx";
 import { Shortcuts } from "./components/Shortcuts.tsx";
+import { SyncToast } from "./components/SyncToast.tsx";
 import { Sidebar } from "./components/Sidebar.tsx";
 import { TopBar } from "./components/TopBar.tsx";
 import { fetchFacets, fetchPage, fetchStatus, PAGE_SIZE, type Bookmark, type Facets, type Status } from "./lib/api.ts";
@@ -12,6 +13,7 @@ import { exact } from "./lib/format.ts";
 import { EMPTY_LAYOUT, galleryLayout, listLayout, useElementWidth, useVisibleCells } from "./lib/geometry.ts";
 import { usePresence } from "./lib/presence.ts";
 import { EMPTY_FILTERS, filterParams, filterSignature, hasFilters, useUiState } from "./lib/state.ts";
+import { useSync } from "./lib/sync.ts";
 
 export function App() {
   const { state, patch, toggle } = useUiState();
@@ -41,14 +43,27 @@ export function App() {
   const riseUntil = useRef(0);
   const lastQuery = useRef(state.q);
 
+  const sync = useSync();
+  const syncing = sync.running;
   const signature = filterSignature(state);
   const terms = useMemo(() => state.q.split(/\s+/).filter((term) => term.length > 1), [state.q]);
 
+  // Refetched when a sync finishes: it may have rebuilt the index.
   useEffect(() => {
+    if (syncing) return;
     const controller = new AbortController();
     fetchStatus(controller.signal).then(setStatus).catch(() => {});
     return () => controller.abort();
-  }, []);
+  }, [syncing]);
+
+  // A new index build means new results; reload whatever is on screen.
+  const builtAt = status?.builtAt ?? null;
+  const seenBuild = useRef<string | null>(null);
+  useEffect(() => {
+    if (!builtAt) return;
+    if (seenBuild.current && seenBuild.current !== builtAt) setAttempt((value) => value + 1);
+    seenBuild.current = builtAt;
+  }, [builtAt]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -271,6 +286,8 @@ export function App() {
           total={total}
           loading={loading}
           searchRef={searchRef}
+          syncing={syncing}
+          onSync={sync.start}
           onToggleFilters={() => setFiltersOpen((open) => !open)}
           onShowShortcuts={() => setShortcutsOpen(true)}
         />
@@ -318,6 +335,7 @@ export function App() {
           >
             {insights && !empty && !error && (
               <Insights
+                key={builtAt ?? undefined}
                 state={state}
                 patch={patch}
                 toggle={toggle}
@@ -401,7 +419,7 @@ export function App() {
                 <p className="mt-1 text-label text-ink-muted" style={{ textWrap: "pretty" }}>
                   {hasFilters(state)
                     ? "Try fewer filters, or a shorter search."
-                    : "No bookmarks in the index yet. Run `ft sync`, then reload."}
+                    : "No bookmarks in the index yet. Sync to fetch them."}
                 </p>
                 {hasFilters(state) && (
                   <button
@@ -452,6 +470,8 @@ export function App() {
       )}
 
       {shortcuts.shown && <Shortcuts closing={shortcuts.closing} onClose={() => setShortcutsOpen(false)} />}
+
+      {sync.notice && <SyncToast sync={sync.notice} onDismiss={sync.dismiss} />}
     </>
   );
 }

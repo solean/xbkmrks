@@ -87,3 +87,16 @@ export type Insights = {
   /** Posts saved most often relative to their likes — reference material rather than applause. */
   keepers: Bookmark[];
 };
+
+/** Progress of the server-side `ft sync` run, polled by the UI. */
+export type SyncState = {
+  running: boolean;
+  startedAt: string | null;
+  finishedAt: string | null;
+  /** null until the first run finishes. */
+  ok: boolean | null;
+  /** Latest line of `ft sync` output while running; the outcome once finished. */
+  message: string | null;
+  /** Bookmarks the index gained from the last successful run. */
+  added: number | null;
+};

@@ -7,7 +7,7 @@
  * indexes. This merges both plus the media manifest into one query-ready shape.
  */
 import { Database } from "bun:sqlite";
-import { mkdirSync, statSync } from "node:fs";
+import { mkdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { basename } from "node:path";
 import { DATA_DIR, INDEX_DB, SOURCE } from "./paths.ts";
 import type { Media, MediaKind, QuotedTweet } from "./types.ts";
@@ -293,9 +293,12 @@ export async function buildIndex({ quiet = false } = {}): Promise<{ rows: number
   }
 
   mkdirSync(DATA_DIR, { recursive: true });
-  await Bun.file(INDEX_DB).delete().catch(() => {});
-  const db = new Database(INDEX_DB, { create: true });
-  db.exec("PRAGMA journal_mode = WAL; PRAGMA synchronous = OFF;");
+  // Built beside the live index and renamed over it, so readers keep the old file until they reopen.
+  const building = `${INDEX_DB}.building`;
+  removeDatabase(building);
+  const db = new Database(building, { create: true });
+  // No journal: a failed build is simply rebuilt, and a rollback-mode file leaves readers no -wal/-shm.
+  db.exec("PRAGMA journal_mode = OFF; PRAGMA synchronous = OFF;");
   db.exec(SCHEMA);
 
   const insert = db.prepare(`
@@ -381,10 +384,18 @@ export async function buildIndex({ quiet = false } = {}): Promise<{ rows: number
   db.prepare("INSERT INTO meta (key, value) VALUES (?, ?)").run("rows", String(rows));
   db.exec("PRAGMA optimize; VACUUM;");
   db.close();
+  // A WAL-mode index from before left these beside it; the new file must not inherit them.
+  renameSync(building, INDEX_DB);
+  rmSync(`${INDEX_DB}-wal`, { force: true });
+  rmSync(`${INDEX_DB}-shm`, { force: true });
 
   const ms = Math.round((Bun.nanoseconds() - started) / 1e6);
   log(`  indexed ${rows} bookmarks in ${ms}ms -> ${INDEX_DB}`);
   return { rows, ms };
+}
+
+function removeDatabase(path: string) {
+  for (const suffix of ["", "-journal", "-wal", "-shm"]) rmSync(path + suffix, { force: true });
 }
 
 if (import.meta.main) {

@@ -2,7 +2,7 @@
 
 A local, fast browser for the x.com bookmarks that `ft sync` downloads to `~/.ft-bookmarks`.
 Everything — text, images, video, avatars — is served from disk. No network calls to x.com are
-needed to read your library, and nothing in `~/.ft-bookmarks` is ever written to.
+needed to read your library, and xbkmrks itself never writes to `~/.ft-bookmarks` (only `ft sync` does).
 
 ## Run it
 
@@ -11,8 +11,10 @@ bun install
 bun start          # builds the frontend, then serves http://localhost:8787
 ```
 
-The first start builds `data/index.db` from the synced data (~0.4 s for 8k bookmarks). After each
-`ft sync`, the server notices the changed source files and rebuilds the index automatically.
+The first start builds `data/index.db` from the synced data (~0.4 s for 8k bookmarks). The sync
+button in the top bar runs `ft sync` on the server (`ft` must be on the server's `PATH`), shows its
+progress, then rebuilds the index and reloads the results in place. After an `ft sync` run from a
+terminal, the server notices the changed source files on its next start and rebuilds the index.
 
 ```sh
 bun run index      # rebuild the index by hand
@@ -47,8 +49,8 @@ FT_BOOKMARKS_DIR=/path/to/data bun start
 server/indexer.ts   bookmarks.jsonl + media-manifest.json + bookmarks.db -> data/index.db
 server/query.ts     filters, FTS ranking, facet counts, insights aggregates
 server/index.ts     JSON API, byte-range media streaming, static hosting
+server/sync.ts      runs `ft sync` for the sync button and reports its progress
 src/lib/geometry.ts masonry/list layout + band-based virtualization
-src/components/     top bar, sidebar facets, card, row, reader, insights, shortcuts
 ```
 
 The derived index exists because the synced `bookmarks.db` has no media columns and stores

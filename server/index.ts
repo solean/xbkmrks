@@ -3,6 +3,7 @@ import { extname, join } from "node:path";
 import { buildIndex, indexIsCurrent } from "./indexer.ts";
 import { DIST_DIR, INDEX_DB, SOURCE, SOURCE_DIR } from "./paths.ts";
 import { BookmarkStore, parseFilters } from "./query.ts";
+import { SyncJob } from "./sync.ts";
 
 const DEV = process.argv.includes("--dev");
 const PORT = Number(process.env.PORT ?? 8787);
@@ -20,7 +21,18 @@ if (!indexIsCurrent()) {
   await buildIndex();
 }
 
-const store = new BookmarkStore(INDEX_DB);
+let store = new BookmarkStore(INDEX_DB);
+
+const sync = new SyncJob(async (report) => {
+  if (indexIsCurrent()) return 0;
+  report("Rebuilding index…");
+  const before = Number(store.meta.rows ?? 0);
+  // The rebuild renames a fresh file into place; this reader serves the old one until swapped.
+  await buildIndex({ quiet: true });
+  store.close();
+  store = new BookmarkStore(INDEX_DB);
+  return Number(store.meta.rows ?? 0) - before;
+});
 
 function json(data: unknown, cache = "no-store", status = 200) {
   return new Response(JSON.stringify(data), {
@@ -110,6 +122,11 @@ const server = Bun.serve({
 
     if (pathname === "/api/facets") return json(store.facets(parseFilters(url)));
     if (pathname === "/api/insights") return json(store.insights(parseFilters(url)));
+
+    if (pathname === "/api/sync") {
+      if (request.method === "POST") sync.start();
+      return json(sync.state);
+    }
 
     if (pathname === "/api/status") {
       const meta = store.meta;

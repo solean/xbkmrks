@@ -1,4 +1,4 @@
-import { ChartColumn, LayoutGrid, Moon, Rows3, Search, SlidersHorizontal, Sun, X } from "lucide-react";
+import { ChartColumn, LayoutGrid, Moon, RefreshCw, Rows3, Search, SlidersHorizontal, Sun, X } from "lucide-react";
 import { useEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { flushSync } from "react-dom";
 import { exact } from "../lib/format.ts";
@@ -49,6 +49,8 @@ export function TopBar({
   total,
   loading,
   searchRef,
+  syncing,
+  onSync,
   onToggleFilters,
   onShowShortcuts,
 }: {
@@ -57,6 +59,8 @@ export function TopBar({
   total: number;
   loading: boolean;
   searchRef: RefObject<HTMLInputElement | null>;
+  syncing: boolean;
+  onSync: () => void;
   onToggleFilters: () => void;
   onShowShortcuts: () => void;
 }) {
@@ -139,6 +143,13 @@ export function TopBar({
       />
 
       <Segmented label="Layout" options={VIEWS} value={state.view} onChange={(view) => patch({ view })} />
+
+      <IconButton label={syncing ? "Syncing bookmarks…" : "Sync bookmarks (ft sync)"} onClick={onSync}>
+        <RefreshCw
+          className={`size-4 ${syncing ? "animate-spin [animation-duration:1200ms]" : ""}`}
+          strokeWidth={1.75}
+        />
+      </IconButton>
 
       <IconButton label={dark ? "Switch to light theme" : "Switch to dark theme"} onClick={toggle}>
         <span key={String(dark)} className="animate-pop grid place-items-center">
