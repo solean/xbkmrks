@@ -6,6 +6,7 @@
   "description": "Local browser for x.com bookmarks synced by `ft sync`",
   "scripts": {
     "index": "bun run server/indexer.ts",
+    "media:push": "bun run server/push-media.ts",
     "dev": "bun run server/index.ts --dev",
     "build": "vite build",
     "start": "vite build && bun run server/index.ts",

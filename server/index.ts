@@ -3,6 +3,7 @@ import { extname, join } from "node:path";
 import { buildIndex, indexIsCurrent } from "./indexer.ts";
 import { DIST_DIR, INDEX_DB, SOURCE, SOURCE_DIR } from "./paths.ts";
 import { BookmarkStore, parseFilters } from "./query.ts";
+import { MediaStorage } from "./storage.ts";
 import { SyncJob } from "./sync.ts";
 
 const DEV = process.argv.includes("--dev");
@@ -22,6 +23,7 @@ if (!indexIsCurrent()) {
 }
 
 let store = new BookmarkStore(INDEX_DB);
+const storage = MediaStorage.fromEnv();
 
 const sync = new SyncJob(async (report) => {
   if (indexIsCurrent()) return 0;
@@ -41,12 +43,22 @@ function json(data: unknown, cache = "no-store", status = 200) {
   });
 }
 
-/** Streams local media, honouring Range so scrubbing a 200 MB mp4 stays cheap. */
+/** Streams local media (honouring Range), falling back to a presigned S3 redirect when evicted. */
 async function serveMedia(name: string, request: Request): Promise<Response> {
   if (!MEDIA_FILE.test(name)) return new Response("Bad media name", { status: 400 });
   const file = Bun.file(join(SOURCE.media, name));
   const size = file.size;
-  if (!size) return new Response("Not found", { status: 404 });
+  if (!size) {
+    if (!storage) return new Response("Not found", { status: 404 });
+    const { url, maxAge } = storage.presign(name);
+    return new Response(null, {
+      status: 302,
+      headers: {
+        location: url,
+        "cache-control": `private, max-age=${maxAge}`,
+      },
+    });
+  }
 
   const type = file.type || "application/octet-stream";
   const range = request.headers.get("range");
@@ -141,6 +153,7 @@ const server = Bun.serve({
 
 console.log(`xbkmrks api   http://localhost:${server.port}`);
 console.log(`data          ${SOURCE_DIR}`);
+if (storage) console.log(`media bucket  ${storage.config.bucket} (${storage.config.endpoint})`);
 
 if (DEV) {
   const vite = Bun.spawn(["bunx", "vite", "--host", "127.0.0.1"], {

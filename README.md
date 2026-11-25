@@ -46,12 +46,36 @@ FT_BOOKMARKS_DIR=/path/to/data bun start
 ## How it is put together
 
 ```
-server/indexer.ts   bookmarks.jsonl + media-manifest.json + bookmarks.db -> data/index.db
-server/query.ts     filters, FTS ranking, facet counts, insights aggregates
-server/index.ts     JSON API, byte-range media streaming, static hosting
-server/sync.ts      runs `ft sync` for the sync button and reports its progress
-src/lib/geometry.ts masonry/list layout + band-based virtualization
+server/indexer.ts     bookmarks.jsonl + media-manifest.json + bookmarks.db -> data/index.db
+server/query.ts       filters, FTS ranking, facet counts, insights aggregates
+server/storage.ts     optional S3-compatible client (Backblaze B2 / R2) + presigned URL cache
+server/push-media.ts  uploads media to object storage, verifies via HEAD, optional local eviction
+server/index.ts       JSON API, byte-range media streaming (local-first, S3 fallback), static hosting
+server/sync.ts        runs `ft sync` for the sync button and reports its progress
+src/lib/geometry.ts   masonry/list layout + band-based virtualization
 ```
+
+### Offloading media to object storage (optional)
+
+To keep `~/.ft-bookmarks/media` off your local disk while leaving search and metadata local, add S3-compatible credentials (e.g. Backblaze B2 or Cloudflare R2) to `.env`:
+
+```dotenv
+S3_ENDPOINT=https://s3.us-west-004.backblazeb2.com
+S3_REGION=us-west-004
+S3_BUCKET=your-bucket-name
+S3_ACCESS_KEY_ID=your-key-id
+S3_SECRET_ACCESS_KEY=your-secret-key
+```
+
+Then back up and optionally evict local media files:
+
+```sh
+bun run media:push                 # upload & verify (keeps local files; safe to resume)
+bun run media:push --evict --limit 1  # test evicting 1 file before wiping the rest
+bun run media:push --evict         # remove verified local copies to reclaim disk space
+```
+
+When configured, `/media/<file>` serves local files first and redirects misses (`302`) to a cached presigned URL so the browser streams images and video byte ranges directly from the bucket. If the env vars are unset, everything runs local-only as before.
 
 The derived index exists because the synced `bookmarks.db` has no media columns and stores
 `posted_at` in Twitter's unsortable date format, while `bookmarks.jsonl` has the media objects and

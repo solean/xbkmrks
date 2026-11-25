@@ -16,4 +16,5 @@ export const SOURCE = {
 
 export const DATA_DIR = resolve(import.meta.dir, "..", "data");
 export const INDEX_DB = join(DATA_DIR, "index.db");
+export const REMOTE_MEDIA_DB = join(DATA_DIR, "remote-media.db");
 export const DIST_DIR = resolve(import.meta.dir, "..", "dist");
