@@ -115,7 +115,10 @@ export function Reader({
   const [copied, setCopied] = useState(false);
 
   useEffect(() => {
-    const restore = document.activeElement as HTMLElement | null;
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    // Only restore focus when opened via keyboard; otherwise closing with Escape
+    // would programmatically focus the clicked card and stick a focus ring on it.
+    const restore = previous?.matches(":focus-visible") ? previous : null;
     panel.current?.focus();
     return () => restore?.focus?.();
   }, []);

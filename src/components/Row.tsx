@@ -17,7 +17,7 @@ export const Row = memo(function Row({
   width: number;
   terms: string[];
   active: boolean;
-  onOpen: () => void;
+  onOpen: (fromKeyboard: boolean) => void;
 }) {
   const lines = rowLines(width);
   const compactRow = width < ROW.compactBelow;
@@ -126,7 +126,7 @@ export const Row = memo(function Row({
 
       <button
         type="button"
-        onClick={onOpen}
+        onClick={(event) => onOpen(event.detail === 0)}
         data-cell={item.id}
         className="absolute inset-0 focus-visible:-outline-offset-2"
         aria-label={`Read bookmark from @${item.authorHandle}: ${item.text.slice(0, 80) || "media post"}`}

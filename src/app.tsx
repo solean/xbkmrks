@@ -161,9 +161,10 @@ export function App() {
   );
 
   const openReader = useCallback(
-    (id: string, index: number) => {
-      setActive(index);
-      activeRef.current = index;
+    (id: string, index: number, fromKeyboard = false) => {
+      const next = fromKeyboard ? index : -1;
+      setActive(next);
+      activeRef.current = next;
       patch({ open: id }, true);
     },
     [patch],
@@ -180,8 +181,10 @@ export function App() {
       const next = Math.max(0, Math.min(items.length - 1, openIndex + delta));
       if (next === openIndex) return;
       if (next >= items.length - 8) loadMore();
-      setActive(next);
-      activeRef.current = next;
+      if (activeRef.current >= 0) {
+        setActive(next);
+        activeRef.current = next;
+      }
       patch({ open: items[next]!.id });
     },
     [openIndex, items, loadMore, patch],
@@ -224,6 +227,11 @@ export function App() {
       switch (event.key) {
         case "Escape":
           setFiltersOpen(false);
+          setActive(-1);
+          activeRef.current = -1;
+          if (document.activeElement instanceof HTMLElement && document.activeElement.dataset.cell) {
+            document.activeElement.blur();
+          }
           break;
         case "/":
           event.preventDefault();
@@ -254,7 +262,7 @@ export function App() {
           break;
         case "Enter": {
           const item = items[activeRef.current];
-          if (item) openReader(item.id, activeRef.current);
+          if (item) openReader(item.id, activeRef.current, true);
           break;
         }
         case "r":
@@ -367,7 +375,7 @@ export function App() {
                           width={cell.width}
                           terms={terms}
                           active={active === cell.index}
-                          onOpen={() => openReader(item.id, cell.index)}
+                          onOpen={(fromKeyboard) => openReader(item.id, cell.index, fromKeyboard)}
                         />
                       ) : (
                         <Row
@@ -375,7 +383,7 @@ export function App() {
                           width={cell.width}
                           terms={terms}
                           active={active === cell.index}
-                          onOpen={() => openReader(item.id, cell.index)}
+                          onOpen={(fromKeyboard) => openReader(item.id, cell.index, fromKeyboard)}
                         />
                       )}
                     </div>

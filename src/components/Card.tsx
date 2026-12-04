@@ -83,7 +83,7 @@ export const Card = memo(function Card({
   width: number;
   terms: string[];
   active: boolean;
-  onOpen: () => void;
+  onOpen: (fromKeyboard: boolean) => void;
 }) {
   const { lines, media, height } = cardMetrics(item, width);
   const firstLink = item.links[0];
@@ -187,7 +187,7 @@ export const Card = memo(function Card({
 
       <button
         type="button"
-        onClick={onOpen}
+        onClick={(event) => onOpen(event.detail === 0)}
         data-cell={item.id}
         className="absolute inset-0 rounded-2xl focus-visible:-outline-offset-2"
         aria-label={`Read bookmark from @${item.authorHandle}: ${item.text.slice(0, 80) || "media post"}`}
