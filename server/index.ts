@@ -2,6 +2,7 @@ import { existsSync } from "node:fs";
 import { extname, join } from "node:path";
 import { buildIndex, indexIsCurrent } from "./indexer.ts";
 import { DIST_DIR, INDEX_DB, SOURCE, SOURCE_DIR } from "./paths.ts";
+import { formatBytes, pushLocalMedia, type PushResult } from "./push-media.ts";
 import { BookmarkStore, parseFilters } from "./query.ts";
 import { MediaStorage } from "./storage.ts";
 import { SyncJob } from "./sync.ts";
@@ -24,16 +25,83 @@ if (!indexIsCurrent()) {
 
 let store = new BookmarkStore(INDEX_DB);
 const storage = MediaStorage.fromEnv();
+const AUTO_PUSH = Boolean(storage) && process.env.S3_AUTO_PUSH !== "0";
+
+let pushTail: Promise<void> = Promise.resolve();
+let pushActive = false;
+
+/**
+ * Serializes automatic push+evict runs so a startup background push and the
+ * UI Sync button never upload or unlink the same files concurrently.
+ */
+function enqueueMediaPush(label: "startup" | "sync", report?: (message: string) => void): Promise<PushResult | null> {
+  if (!storage) return Promise.resolve(null);
+  const client = storage;
+  if (pushActive) report?.("Waiting for background media push…");
+
+  const run = async (): Promise<PushResult> => {
+    pushActive = true;
+    try {
+      const result = await pushLocalMedia({
+        storage: client,
+        evict: true,
+        onPlan: ({ work, uploadCount, uploadBytes }) => {
+          if (work.length === 0) return;
+          const summary =
+            uploadCount > 0
+              ? `Uploading ${uploadCount} media file${uploadCount === 1 ? "" : "s"} (${formatBytes(uploadBytes)})…`
+              : `Evicting ${work.length} backed-up media file${work.length === 1 ? "" : "s"}…`;
+          console.log(`media push    [${label}] ${summary}`);
+          report?.(summary);
+        },
+        onProgress: (p) => {
+          report?.(`Uploading media ${p.processed}/${p.total}…`);
+        },
+      });
+      if (result.total > 0) {
+        console.log(
+          `media push    [${label}] done: uploaded ${result.uploadedCount} (${formatBytes(result.bytesUploaded)}), evicted ${result.evictedCount}${
+            result.failedCount ? `, failed ${result.failedCount}` : ""
+          }`,
+        );
+      }
+      return result;
+    } finally {
+      pushActive = false;
+    }
+  };
+
+  const task = pushTail.then(run, run);
+  pushTail = task.then(
+    () => {},
+    () => {},
+  );
+  return task;
+}
 
 const sync = new SyncJob(async (report) => {
-  if (indexIsCurrent()) return 0;
-  report("Rebuilding index…");
-  const before = Number(store.meta.rows ?? 0);
-  // The rebuild renames a fresh file into place; this reader serves the old one until swapped.
-  await buildIndex({ quiet: true });
-  store.close();
-  store = new BookmarkStore(INDEX_DB);
-  return Number(store.meta.rows ?? 0) - before;
+  let added = 0;
+  if (!indexIsCurrent()) {
+    report("Rebuilding index…");
+    const before = Number(store.meta.rows ?? 0);
+    // The rebuild renames a fresh file into place; this reader serves the old one until swapped.
+    await buildIndex({ quiet: true });
+    store.close();
+    store = new BookmarkStore(INDEX_DB);
+    added = Number(store.meta.rows ?? 0) - before;
+  }
+
+  if (AUTO_PUSH) {
+    const pushed = await enqueueMediaPush("sync", report);
+    if (pushed && pushed.failures.length > 0) {
+      const first = pushed.failures[0]!;
+      throw new Error(
+        `Media push failed for ${pushed.failures.length} file${pushed.failures.length === 1 ? "" : "s"} (${first.name}: ${first.error})`,
+      );
+    }
+  }
+
+  return added;
 });
 
 function json(data: unknown, cache = "no-store", status = 200) {
@@ -153,7 +221,15 @@ const server = Bun.serve({
 
 console.log(`xbkmrks api   http://localhost:${server.port}`);
 console.log(`data          ${SOURCE_DIR}`);
-if (storage) console.log(`media bucket  ${storage.config.bucket} (${storage.config.endpoint})`);
+if (storage) {
+  console.log(`media bucket  ${storage.config.bucket} (${storage.config.endpoint})${AUTO_PUSH ? " · auto-push on" : ""}`);
+}
+
+if (AUTO_PUSH) {
+  void enqueueMediaPush("startup").catch((error) => {
+    console.error(`media push    [startup] failed: ${error instanceof Error ? error.message : String(error)}`);
+  });
+}
 
 if (DEV) {
   const vite = Bun.spawn(["bunx", "vite", "--host", "127.0.0.1"], {

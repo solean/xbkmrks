@@ -1,6 +1,6 @@
 # Design: moving media to object storage
 
-Status: proposal
+Status: implemented
 
 ## Problem
 

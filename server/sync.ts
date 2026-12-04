@@ -1,4 +1,10 @@
+import { existsSync, readdirSync } from "node:fs";
+import { homedir } from "node:os";
+import { delimiter, dirname, isAbsolute, join, resolve } from "node:path";
+import { loadStorageConfig } from "./storage.ts";
 import type { SyncState } from "./types.ts";
+
+const BUNDLED_FT = resolve(import.meta.dir, "..", "node_modules", ".bin", "ft");
 
 // `ft` redraws its spinner with `\r\x1b[K  ⠋ …`; strip the escapes and the braille frame.
 const ANSI = /\x1b\[[0-9;?]*[A-Za-z]/g;
@@ -7,6 +13,80 @@ const SPINNER = /^[\u2800-\u28ff]\s*/;
 function clean(segment: string): string {
   const line = segment.slice(segment.lastIndexOf("\r") + 1);
   return line.replace(ANSI, "").trim().replace(SPINNER, "");
+}
+
+function compareSemverDesc(a: string, b: string): number {
+  const pa = a.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const pb = b.replace(/^v/, "").split(".").map((n) => Number.parseInt(n, 10) || 0);
+  const len = Math.max(pa.length, pb.length);
+  for (let i = 0; i < len; i++) {
+    const diff = (pb[i] ?? 0) - (pa[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return b.localeCompare(a);
+}
+
+/**
+ * Locates the `ft` binary: respects `FT_BIN`, then the bundled `fieldtheory`
+ * dependency (`node_modules/.bin/ft`), then `$PATH`, then installed nvm Node
+ * versions and common user bin directories.
+ */
+export function resolveFtBin(
+  env: Record<string, string | undefined> = process.env,
+  { bundledPath = BUNDLED_FT }: { bundledPath?: string } = {},
+): string {
+  const explicit = env.FT_BIN?.trim();
+  if (explicit) {
+    if (!existsSync(explicit)) throw new Error(`FT_BIN not found: ${explicit}`);
+    return explicit;
+  }
+
+  if (bundledPath && existsSync(bundledPath)) return bundledPath;
+
+  const onPath = Bun.which("ft");
+  if (onPath) return onPath;
+
+  const home = homedir();
+  const nvmDir = env.NVM_DIR?.trim() || join(home, ".nvm");
+  const nvmVersions = join(nvmDir, "versions", "node");
+  try {
+    const versions = readdirSync(nvmVersions).sort(compareSemverDesc);
+    for (const version of versions) {
+      const candidate = join(nvmVersions, version, "bin", "ft");
+      if (existsSync(candidate)) return candidate;
+    }
+  } catch {
+    // nvm not installed or unreadable
+  }
+
+  for (const candidate of [
+    join(home, ".bun", "bin", "ft"),
+    join(home, ".local", "bin", "ft"),
+    "/opt/homebrew/bin/ft",
+    "/usr/local/bin/ft",
+  ]) {
+    if (existsSync(candidate)) return candidate;
+  }
+
+  throw new Error('Executable "ft" not found. Run `bun install` or set FT_BIN=/path/to/ft in .env.');
+}
+
+/** Ensures `#!/usr/bin/env node` inside `ft` resolves cleanly, falling back to Bun if Node isn't installed. */
+function ftCommand(binPath: string): { cmd: string[]; env: Record<string, string | undefined> } {
+  let env: Record<string, string | undefined> = process.env;
+  if (isAbsolute(binPath)) {
+    const binDir = dirname(binPath);
+    const current = process.env.PATH ?? "";
+    const parts = current ? current.split(delimiter) : [];
+    if (parts[0] !== binDir) {
+      env = { ...process.env, PATH: [binDir, ...parts.filter((p) => p !== binDir)].join(delimiter) };
+    }
+  }
+  const hasNode = Boolean(Bun.which("node", { PATH: env.PATH }));
+  return {
+    cmd: hasNode ? [binPath, "sync"] : [process.execPath, binPath, "sync"],
+    env,
+  };
 }
 
 export class SyncJob {
@@ -39,8 +119,14 @@ export class SyncJob {
   private async run() {
     let last = "";
     try {
+      const { cmd, env } = ftCommand(resolveFtBin());
       // stdin ignored: a prompt reads EOF and aborts instead of hanging the run.
-      const child = Bun.spawn(["ft", "sync"], { stdin: "ignore", stdout: "pipe", stderr: "pipe" });
+      const child = Bun.spawn(cmd, {
+        stdin: "ignore",
+        stdout: "pipe",
+        stderr: "pipe",
+        env,
+      });
       const note = (line: string) => {
         last = line;
         this.state.message = line;
@@ -88,5 +174,22 @@ export class SyncJob {
       const live = clean(pending);
       if (live) note(live);
     }
+  }
+}
+
+if (import.meta.main) {
+  const { cmd, env } = ftCommand(resolveFtBin());
+  const syncProc = Bun.spawn(cmd, {
+    stdio: ["inherit", "inherit", "inherit"],
+    env,
+  });
+  const syncCode = await syncProc.exited;
+  if (syncCode !== 0) process.exit(syncCode);
+
+  if (loadStorageConfig()) {
+    const pushProc = Bun.spawn([process.execPath, "run", join(import.meta.dir, "push-media.ts"), "--evict"], {
+      stdio: ["inherit", "inherit", "inherit"],
+    });
+    process.exit(await pushProc.exited);
   }
 }

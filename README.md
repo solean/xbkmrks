@@ -12,9 +12,10 @@ bun start          # builds the frontend, then serves http://localhost:8787
 ```
 
 The first start builds `data/index.db` from the synced data (~0.4 s for 8k bookmarks). The sync
-button in the top bar runs `ft sync` on the server (`ft` must be on the server's `PATH`), shows its
-progress, then rebuilds the index and reloads the results in place. After an `ft sync` run from a
-terminal, the server notices the changed source files on its next start and rebuilds the index.
+button in the top bar runs `ft sync` on the server (using the bundled `fieldtheory` dependency from
+`bun install`, or `FT_BIN` if set), shows its progress, then rebuilds the index and reloads the
+results in place. After an `ft sync` run from a terminal, the server notices the changed source
+files on its next start and rebuilds the index.
 
 ```sh
 bun run index      # rebuild the index by hand
@@ -70,12 +71,13 @@ S3_SECRET_ACCESS_KEY=your-secret-key
 Then back up and optionally evict local media files:
 
 ```sh
-bun run media:push                 # upload & verify (keeps local files; safe to resume)
+bun run media:push                    # upload & verify (keeps local files; safe to resume)
 bun run media:push --evict --limit 1  # test evicting 1 file before wiping the rest
-bun run media:push --evict         # remove verified local copies to reclaim disk space
+bun run media:push --evict            # remove verified local copies to reclaim disk space
+bun run sync                          # run `ft sync` then upload & evict new media
 ```
 
-When configured, `/media/<file>` serves local files first and redirects misses (`302`) to a cached presigned URL so the browser streams images and video byte ranges directly from the bucket. If the env vars are unset, everything runs local-only as before.
+When configured, `/media/<file>` serves local files first and redirects misses (`302`) to a cached presigned URL so the browser streams images and video byte ranges directly from the bucket. Clicking the **Sync** button in the app automatically uploads, verifies, and evicts newly synced media after rebuilding the index, and server startup does the same in the background for any local media left over from a terminal `ft sync` (set `S3_AUTO_PUSH=0` to disable automatic pushing). If the `S3_*` env vars are unset, everything runs local-only as before.
 
 The derived index exists because the synced `bookmarks.db` has no media columns and stores
 `posted_at` in Twitter's unsortable date format, while `bookmarks.jsonl` has the media objects and
