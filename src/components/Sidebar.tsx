@@ -1,5 +1,5 @@
-import { FileText, Images, Link2, Play, RotateCcw, Search, Sparkles } from "lucide-react";
-import { useMemo, useState, type ReactNode } from "react";
+import { FileText, Images, Link2, Play, RotateCcw, Search, Sparkles, X } from "lucide-react";
+import { useMemo, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Facets } from "../lib/api.ts";
 import { exact, languageLabel } from "../lib/format.ts";
 import { EMPTY_FILTERS, hasFilters, SORT_OPTIONS, type UiState } from "../lib/state.ts";
@@ -12,13 +12,40 @@ const KINDS: { value: string; label: string; icon: ReactNode }[] = [
   { value: "text", label: "Text", icon: <FileText className="size-3.5" strokeWidth={1.5} /> },
 ];
 
-function Section({ title, children, action }: { title: string; children: ReactNode; action?: ReactNode }) {
+function Section({
+  title,
+  children,
+  action,
+  subheader,
+  stickyHeader = false,
+  sectionRef,
+}: {
+  title: string;
+  children: ReactNode;
+  action?: ReactNode;
+  subheader?: ReactNode;
+  stickyHeader?: boolean;
+  sectionRef?: RefObject<HTMLElement | null>;
+}) {
+  const heading = (
+    <div className="mb-2.5 flex items-center justify-between">
+      <h2 className="text-caption font-semibold tracking-[0.06em] text-ink-faint uppercase">{title}</h2>
+      {action}
+    </div>
+  );
+
   return (
-    <section className="border-t border-line px-4 py-4 first:border-t-0">
-      <div className="mb-2.5 flex items-center justify-between">
-        <h2 className="text-caption font-semibold tracking-[0.06em] text-ink-faint uppercase">{title}</h2>
-        {action}
-      </div>
+    <section ref={sectionRef} className="border-t border-line px-4 py-4 first:border-t-0">
+      {subheader ? (
+        <div
+          className={`-mx-4 -mt-4 px-4 pt-4 pb-2 ${stickyHeader ? "sticky top-0 z-10 bg-base/90 backdrop-blur-md" : ""}`}
+        >
+          {heading}
+          {subheader}
+        </div>
+      ) : (
+        heading
+      )}
       {children}
     </section>
   );
@@ -94,9 +121,16 @@ export function Sidebar({
 }) {
   const [authorQuery, setAuthorQuery] = useState("");
   const [showAllAuthors, setShowAllAuthors] = useState(false);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const authorsSectionRef = useRef<HTMLElement>(null);
+  const authorInputRef = useRef<HTMLInputElement>(null);
+
+  const needle = authorQuery.trim().toLowerCase();
+  const totalAuthors = facets?.authors.length ?? 0;
+  const canExpandAuthors = !needle && totalAuthors > 12;
+  const authorsExpanded = showAllAuthors && canExpandAuthors;
 
   const authors = useMemo(() => {
-    const needle = authorQuery.trim().toLowerCase();
     const all = facets?.authors ?? [];
     const matched = needle
       ? all.filter(
@@ -107,8 +141,21 @@ export function Sidebar({
     // Selected authors stay visible even when they fall outside the top slice.
     const selected = all.filter((author) => state.authors.includes(author.handle));
     const merged = [...selected, ...matched.filter((author) => !state.authors.includes(author.handle))];
-    return showAllAuthors || needle ? merged.slice(0, 200) : merged.slice(0, 12);
-  }, [facets, authorQuery, showAllAuthors, state.authors]);
+    return showAllAuthors || needle ? merged : merged.slice(0, 12);
+  }, [facets, needle, showAllAuthors, state.authors]);
+
+  const collapseAuthors = () => {
+    const container = scrollRef.current;
+    const section = authorsSectionRef.current;
+    if (container && section) {
+      const containerTop = container.getBoundingClientRect().top;
+      const sectionTop = section.getBoundingClientRect().top;
+      if (sectionTop < containerTop) {
+        container.scrollTop += sectionTop - containerTop;
+      }
+    }
+    setShowAllAuthors(false);
+  };
 
   const years = useMemo(() => {
     const totals = new Map<string, number>();
@@ -122,7 +169,7 @@ export function Sidebar({
   const filtered = hasFilters(state);
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto pb-4">
+    <div ref={scrollRef} className="flex h-full flex-col overflow-y-auto pb-4">
       {/* The header keeps the sort control on wider screens. */}
       <div className="sm:hidden">
         <Section title="Sort">
@@ -144,7 +191,7 @@ export function Sidebar({
             <button
               type="button"
               onClick={() => patch(EMPTY_FILTERS)}
-              className="press inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption text-ink-faint hover:bg-hover hover:text-ink"
+              className="press -my-0.5 -me-1.5 inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-caption text-ink-faint hover:bg-hover hover:text-ink"
             >
               <RotateCcw className="size-3" strokeWidth={1.75} />
               Reset
@@ -152,32 +199,82 @@ export function Sidebar({
           ) : null
         }
       >
-        <div className="flex flex-wrap gap-1.5">
-          {KINDS.map((kind) => (
-            <Chip
-              key={kind.value}
-              label={kind.label}
-              icon={kind.icon}
-              count={facets?.kinds[kind.value]}
-              active={state.kinds.includes(kind.value)}
-              onClick={() => toggle("kinds", kind.value)}
-            />
-          ))}
+        <div className="grid grid-cols-2 gap-1.5">
+          {KINDS.map((kind) => {
+            const active = state.kinds.includes(kind.value);
+            const count = facets?.kinds[kind.value];
+            return (
+              <button
+                key={kind.value}
+                type="button"
+                aria-pressed={active}
+                onClick={() => toggle("kinds", kind.value)}
+                className={`press flex min-h-7 w-full items-center justify-between gap-1 rounded-lg px-2 py-1 text-label whitespace-nowrap transition-colors duration-150 ease-out ${
+                  active
+                    ? "bg-accent text-on-accent"
+                    : "bg-surface text-ink-muted shadow-[var(--shadow-border)] hover:bg-hover hover:text-ink"
+                }`}
+              >
+                <span className="flex min-w-0 items-center gap-1.5">
+                  <span className="shrink-0">{kind.icon}</span>
+                  <span className="truncate">{kind.label}</span>
+                </span>
+                {count !== undefined && (
+                  <span className={`tabular shrink-0 text-caption ${active ? "text-on-accent/75" : "text-ink-faint"}`}>
+                    {count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
         </div>
       </Section>
 
-      <Section title="Authors">
-        <div className="relative mb-2 flex items-center">
-          <Search className="pointer-events-none absolute start-2.5 size-3.5 text-ink-faint" strokeWidth={1.75} />
-          <input
-            type="search"
-            value={authorQuery}
-            onChange={(event) => setAuthorQuery(event.target.value)}
-            placeholder="Find an author"
-            aria-label="Find an author"
-            className="h-8 w-full rounded-lg bg-surface ps-8 pe-2 text-label text-ink shadow-[var(--shadow-border)] outline-none placeholder:text-ink-faint focus-visible:shadow-[0_0_0_2px_var(--accent-solid)]"
-          />
-        </div>
+      <Section
+        title="Authors"
+        sectionRef={authorsSectionRef}
+        stickyHeader={authorsExpanded || (Boolean(needle) && authors.length > 12)}
+        action={
+          authorsExpanded ? (
+            <button
+              type="button"
+              onClick={collapseAuthors}
+              className="press -my-0.5 -me-1.5 rounded-md px-1.5 py-0.5 text-caption text-accent-ink hover:bg-hover"
+            >
+              Show fewer
+            </button>
+          ) : null
+        }
+        subheader={
+          <div className="relative flex items-center">
+            <Search className="pointer-events-none absolute start-2.5 size-3.5 text-ink-faint" strokeWidth={1.75} />
+            <input
+              ref={authorInputRef}
+              type="search"
+              value={authorQuery}
+              onChange={(event) => setAuthorQuery(event.target.value)}
+              placeholder="Find an author"
+              aria-label="Find an author"
+              autoComplete="off"
+              spellCheck={false}
+              className="h-8 w-full rounded-lg bg-surface ps-8 pe-8 text-label text-ink shadow-[var(--shadow-border)] outline-none placeholder:text-ink-faint focus-visible:shadow-[0_0_0_2px_var(--accent-solid)]"
+            />
+            {authorQuery && (
+              <button
+                type="button"
+                onClick={() => {
+                  setAuthorQuery("");
+                  authorInputRef.current?.focus();
+                }}
+                aria-label="Clear author search"
+                className="press absolute end-1 grid size-6 place-items-center rounded-md text-ink-faint hover:bg-hover hover:text-ink"
+              >
+                <X className="size-3.5" strokeWidth={2} />
+              </button>
+            )}
+          </div>
+        }
+      >
         <ul className="-mx-1.5 space-y-px">
           {authors.map((author) => {
             const active = state.authors.includes(author.handle);
@@ -210,13 +307,13 @@ export function Sidebar({
           })}
           {authors.length === 0 && <li className="px-1.5 text-label text-ink-faint">No authors match.</li>}
         </ul>
-        {!authorQuery && (facets?.authors.length ?? 0) > 12 && (
+        {canExpandAuthors && !authorsExpanded && (
           <button
             type="button"
-            onClick={() => setShowAllAuthors((previous) => !previous)}
+            onClick={() => setShowAllAuthors(true)}
             className="mt-2 text-caption text-accent-ink hover:underline"
           >
-            {showAllAuthors ? "Show fewer" : `Show all ${facets?.authors.length} authors`}
+            Show all {exact(totalAuthors)} authors
           </button>
         )}
       </Section>
